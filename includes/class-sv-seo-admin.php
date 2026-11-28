@@ -415,6 +415,7 @@ class SV_Seo_Admin {
 	public static function abas() {
 		return array(
 			'visao'           => 'Visão geral',
+			'analise'         => 'Análise por página',
 			'redirecionamentos' => 'Redirecionamentos',
 			'404'             => 'Endereços não encontrados',
 			'config'          => 'Configurações',
@@ -479,6 +480,12 @@ class SV_Seo_Admin {
 
 		if ( 'config' === $aba ) {
 			self::render_config();
+		} elseif ( 'analise' === $aba ) {
+			if ( class_exists( 'SV_Seo_Analysis' ) ) {
+				SV_Seo_Analysis::painel();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo de análise ainda não foi enviado para o servidor.</div>';
+			}
 		} elseif ( 'redirecionamentos' === $aba ) {
 			// Guarda de propósito: se o arquivo do módulo ainda não estiver no
 			// servidor (janela entre um envio e outro), a aba avisa em vez de
@@ -799,6 +806,46 @@ class SV_Seo_Admin {
 							<p class="sv-help">
 								<?php esc_html_e( 'O WordPress mostra a página de anexo de cada imagem; com isso fora do Google, só a imagem que aparece no post é indexada.', 'savitri-seo' ); ?>
 							</p>
+					<section class="sv-card">
+						<div class="sv-card__head">
+							<div>
+								<h2 class="sv-card__title"><?php esc_html_e( 'Arquivo llms.txt', 'savitri-seo' ); ?></h2>
+								<p class="sv-card__hint"><?php esc_html_e( 'Um resumo do site para ferramentas de IA.', 'savitri-seo' ); ?></p>
+							</div>
+						</div>
+						<div class="sv-card__body">
+							<?php
+							if ( ! class_exists( 'SV_Seo_Llms' ) ) {
+								echo '<p class="sv-help">' . esc_html__( 'O módulo do llms.txt ainda não foi enviado para o servidor.', 'savitri-seo' ) . '</p>';
+							} elseif ( '' !== SV_Seo_Llms::arquivo_fisico() ) {
+								// Arquivo físico na raiz ganha da rota: o WordPress
+								// nunca é chamado para essa URL. O botão renomeia
+								// o antigo para backup (nunca apaga) e libera a rota.
+								echo '<div class="sv-notice sv-notice--erro">' . esc_html__( 'Existe um arquivo llms.txt na raiz do site. Ele é servido direto pelo servidor e o plugin não consegue responder no lugar dele.', 'savitri-seo' ) . '</div>';
+								printf(
+									'<p><a class="sv-btn sv-btn--quiet" href="%s">%s</a></p>',
+									esc_url( SV_Seo_Llms::url_assumir() ),
+									esc_html__( 'Assumir o llms.txt', 'savitri-seo' )
+								);
+								echo '<p class="sv-help">' . esc_html__( 'O arquivo antigo é renomeado para llms.txt.bak-savitri: nada é apagado, e é só renomear de volta para desfazer.', 'savitri-seo' ) . '</p>';
+							} else {
+								echo '<p class="sv-help">' . esc_html__( 'O plugin responde em /llms.txt. Nenhum arquivo na raiz está no caminho.', 'savitri-seo' ) . '</p>';
+							}
+
+							if ( isset( $_GET['llms_assume'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+								$deu = '1' === sanitize_key( wp_unslash( $_GET['llms_assume'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+								printf(
+									'<div class="sv-notice %s">%s</div>',
+									$deu ? 'sv-notice--ok' : 'sv-notice--erro',
+									$deu
+										? esc_html__( 'Pronto: o llms.txt agora é gerado pelo plugin.', 'savitri-seo' )
+										: esc_html__( 'Não foi possível renomear o arquivo. Confira a permissão de escrita na raiz do site.', 'savitri-seo' )
+								);
+							}
+							?>
+						</div>
+					</section>
 						</div>
 					</section>
 

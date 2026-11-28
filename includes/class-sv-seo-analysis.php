@@ -43,7 +43,8 @@ class SV_Seo_Analysis {
 	/**
 	 * Checagens, com rótulo e peso.
 	 *
-	 * Peso 1 vale 10 pontos de nota. Somados dão 10 → nota de 0 a 100.
+	 * O peso é relativo: a nota é a porcentagem dos pesos vencidos. Uma
+	 * checagem que não deu para medir (null) sai da conta em vez de reprovar.
 	 */
 	const CHECAGENS = array(
 		'titulo'       => array( 'Título para o Google', 3 ),
@@ -51,6 +52,21 @@ class SV_Seo_Analysis {
 		'conteudo'     => array( 'Tamanho do texto', 1 ),
 		'legibilidade' => array( 'Facilidade de leitura', 2 ),
 		'residuo'      => array( 'Título sem resíduo de cópia', 1 ),
+		'palavra_chave' => array( 'Palavra-chave nos lugares que contam', 2 ),
+	);
+
+	/**
+	 * Onde a palavra-chave é procurada, na ordem de importância.
+	 *
+	 * Estes são os quatro lugares que o Google usa para entender de que
+	 * assunto a página trata: título, abertura do texto, subtítulo e URL.
+	 * O peso é igual porque a nota mede *onde apareceu*, não quanto.
+	 */
+	const LUGARES_CHAVE = array(
+		'titulo'    => 'título',
+		'primeiro'  => 'primeiro parágrafo',
+		'subtitulo' => 'subtítulo',
+		'url'       => 'URL',
 	);
 
 	/** Nome do metabox no editor. */
@@ -187,6 +203,25 @@ class SV_Seo_Analysis {
 
 		echo '</div></div>';
 
+		// Onde a palavra-chave apareceu: quatro pastilhas, verde onde está.
+		// Mostrar as quatro de uma vez economiza a caça no texto.
+		if ( ! empty( $analise['palavra_chave'] ) && ! empty( $analise['lugares_chave'] ) ) {
+			echo '<p class="sv-an__chave">';
+			echo '<span class="sv-an__chave-nome">' . esc_html( $analise['palavra_chave'] ) . '</span>';
+
+			foreach ( self::LUGARES_CHAVE as $onde => $rotulo ) {
+				$tem = ! empty( $analise['lugares_chave'][ $onde ] );
+
+				printf(
+					'<span class="sv-an__onde%s">%s</span>',
+					$tem ? ' is-on' : ' is-off',
+					esc_html( $rotulo )
+				);
+			}
+
+			echo '</p>';
+		}
+
 		if ( ! empty( $analise['faltas'] ) ) {
 			echo '<ul class="sv-an__list">';
 
@@ -211,7 +246,6 @@ class SV_Seo_Analysis {
 
 		echo '</div>';
 	}
-
 	// ------------------------------------------------------------- legibilidade
 
 	/**
@@ -481,7 +515,13 @@ class SV_Seo_Analysis {
 	 * @return void
 	 */
 	public static function painel() {
-		$posts = self::conteudos();
+		// A lista de conteúdos é a mesma da visão geral: um lugar só decide o
+		// que entra na conta (publicado, rascunho, sem anexo).
+		if ( ! class_exists( 'SV_Seo_Admin' ) ) {
+			return;
+		}
+
+		$posts = SV_Seo_Admin::conteudos();
 
 		$linhas = array();
 
@@ -598,6 +638,282 @@ class SV_Seo_Analysis {
 	// ------------------------------------------------------------------ texto
 
 	/**
+	 * Palavra-chave principal definida no editor.
+	 *
+	 * @param WP_Post $post Conteúdo.
+	 * @return string
+	 */
+	public static function palavra_chave( $post ) {
+		if ( ! is_object( $post ) || ! isset( $post->ID ) ) {
+			return '';
+		}
+
+		return trim( (string) SV_Seo_Meta::get( $post->ID, 'focus' ) );
+	}
+
+	/**
+	 * Texto normalizado para comparar palavra-chave.
+	 *
+	 * Minúsculas, sem acento e sem pontuação: "M&A" e "m e a" não são a mesma
+	 * coisa, mas "Gestão" e "gestao" são. A comparação é por palavra inteira,
+	 * para "venda" não casar dentro de "vendedor".
+	 *
+	 * @param string $texto Texto cru (pode ter HTML).
+	 * @return string
+	 */
+	public static function normalizar_texto( $texto ) {
+		$texto = (string) $texto;
+		$texto = preg_replace( '/<\/?(p|h[1-6]|li|div|blockquote|tr|td|th|br)(\s[^>]*)?\/?>/i', ' ', $texto );
+		$texto = wp_strip_all_tags( $texto );
+		$texto = html_entity_decode( $texto, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$texto = mb_strtolower( $texto, 'UTF-8' );
+		$texto = strtr(
+			$texto,
+			array(
+				'á' => 'a',
+				'à' => 'a',
+				'â' => 'a',
+				'ã' => 'a',
+				'ä' => 'a',
+				'é' => 'e',
+				'è' => 'e',
+				'ê' => 'e',
+				'ë' => 'e',
+				'í' => 'i',
+				'ì' => 'i',
+				'î' => 'i',
+				'ï' => 'i',
+				'ó' => 'o',
+				'ò' => 'o',
+				'ô' => 'o',
+				'õ' => 'o',
+				'ö' => 'o',
+				'ú' => 'u',
+				'ù' => 'u',
+				'û' => 'u',
+				'ü' => 'u',
+				'ç' => 'c',
+				'ñ' => 'n',
+			)
+		);
+		$texto = preg_replace( '/[^a-z0-9]+/', ' ', $texto );
+		$texto = preg_replace( '/\s+/', ' ', (string) $texto );
+
+		return trim( (string) $texto );
+	}
+
+	/**
+	 * Diz se a palavra-chave aparece no texto, por palavra inteira.
+	 *
+	 * @param string $texto Texto onde procurar.
+	 * @param string $chave Palavra-chave.
+	 * @return bool
+	 */
+	public static function contem_chave( $texto, $chave ) {
+		$texto = self::normalizar_texto( $texto );
+		$chave = self::normalizar_texto( $chave );
+
+		if ( '' === $texto || '' === $chave ) {
+			return false;
+		}
+
+		return self::contem_palavra( $texto, $chave );
+	}
+
+	/**
+	 * Procura uma palavra inteira, aceitando o plural com "s".
+	 *
+	 * "venda" casa em "vendas" (o plural é a mesma palavra dita de novo),
+	 * mas não casa dentro de "vendedor": a comparação é com espaço dos dois
+	 * lados, não com trecho.
+	 *
+	 * @param string $texto   Texto já normalizado.
+	 * @param string $palavra Palavra já normalizada.
+	 * @return bool
+	 */
+	public static function contem_palavra( $texto, $palavra ) {
+		$alvo = ' ' . $texto . ' ';
+
+		if ( false !== strpos( $alvo, ' ' . $palavra . ' ' ) ) {
+			return true;
+		}
+
+		return false !== strpos( $alvo, ' ' . $palavra . 's ' );
+	}
+
+	/**
+	 * Palavras que ligam as outras e não dizem o assunto.
+	 *
+	 * Servem só para a comparação frouxa da URL: o slug é curto de propósito
+	 * ("preparar-empresa-para-venda" perde o artigo), e exigir a frase inteira
+	 * reprovaria toda página com slug bem feito.
+	 *
+	 * @return array
+	 */
+	public static function ligacoes() {
+		return array( 'a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas', 'para', 'pra', 'por', 'com', 'ao', 'aos', 'um', 'uma' );
+	}
+
+	/**
+	 * Comparação frouxa: todas as palavras de peso da chave estão no texto.
+	 *
+	 * "Empresa para a venda" casa com "preparar-empresa-para-venda": as
+	 * palavras de ligação ("para", "a") não são exigidas, mas "empresa" e
+	 * "venda" são — palavra por palavra, inteira.
+	 *
+	 * @param string $texto Texto onde procurar (já normalizado ou não).
+	 * @param string $chave Palavra-chave.
+	 * @return bool
+	 */
+	public static function contem_palavras_da_chave( $texto, $chave ) {
+		$texto = self::normalizar_texto( $texto );
+		$chave = self::normalizar_texto( $chave );
+
+		if ( '' === $texto || '' === $chave ) {
+			return false;
+		}
+
+		$ligacoes = self::ligacoes();
+		$peso     = array();
+
+		foreach ( explode( ' ', $chave ) as $palavra ) {
+			if ( ! in_array( $palavra, $ligacoes, true ) ) {
+				$peso[] = $palavra;
+			}
+		}
+
+		// Chave só de ligação ("a empresa" já não é, mas "de a" seria):
+		// volta para a comparação exata, que é a honesta.
+		if ( empty( $peso ) ) {
+			return self::contem_chave( $texto, $chave );
+		}
+
+		$alvo = $texto;
+
+		foreach ( $peso as $palavra ) {
+			if ( ! self::contem_palavra( $alvo, $palavra ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Primeiro parágrafo do conteúdo.
+	 *
+	 * Pula imagem, embed e título: o "primeiro parágrafo" é o primeiro bloco
+	 * de texto corrido, que é onde o Google procura o assunto da página.
+	 *
+	 * @param WP_Post $post Conteúdo.
+	 * @return string
+	 */
+	public static function primeiro_paragrafo( $post ) {
+		if ( ! is_object( $post ) || ! isset( $post->post_content ) ) {
+			return '';
+		}
+
+		$conteudo = preg_replace( '/<!--.*?-->/s', ' ', (string) $post->post_content );
+		$conteudo = strip_shortcodes( (string) $conteudo );
+
+		preg_match_all( '#<(p|li|blockquote)\b[^>]*>(.*?)</\1>#is', (string) $conteudo, $blocos, PREG_SET_ORDER );
+
+		foreach ( (array) $blocos as $bloco ) {
+			$texto = self::normalizar_texto( $bloco[2] );
+
+			if ( count( explode( ' ', $texto ) ) >= 3 ) {
+				return $texto;
+			}
+		}
+
+		// Sem <p>: usa o começo do texto. Melhor uma aproximação do que
+		// reprovar a página por causa do formato do conteúdo.
+		$texto = self::normalizar_texto( $conteudo );
+
+		if ( '' === $texto ) {
+			return '';
+		}
+
+		return implode( ' ', array_slice( explode( ' ', $texto ), 0, 40 ) );
+	}
+
+	/**
+	 * Subtítulos do conteúdo, um por linha.
+	 *
+	 * @param WP_Post $post Conteúdo.
+	 * @return string
+	 */
+	public static function subtitulos( $post ) {
+		if ( ! is_object( $post ) || ! isset( $post->post_content ) ) {
+			return '';
+		}
+
+		$conteudo = strip_shortcodes( (string) $post->post_content );
+
+		preg_match_all( '#<h[2-4]\b[^>]*>(.*?)</h[2-4]>#is', (string) $conteudo, $m );
+
+		return implode( ' ', array_map( array( __CLASS__, 'normalizar_texto' ), (array) $m[1] ) );
+	}
+
+	/**
+	 * Endereço do conteúdo em texto, para procurar a palavra-chave na URL.
+	 *
+	 * Usa o slug, que é o que o Google lê. O domínio fica de fora: "savitri"
+	 * está em toda URL do site e marcaria tudo como acerto.
+	 *
+	 * @param WP_Post $post Conteúdo.
+	 * @return string
+	 */
+	public static function url_texto( $post ) {
+		if ( ! is_object( $post ) ) {
+			return '';
+		}
+
+		$slug = isset( $post->post_name ) ? (string) $post->post_name : '';
+
+		if ( '' === $slug ) {
+			$link = (string) get_permalink( $post );
+			$caminho = (string) wp_parse_url( $link, PHP_URL_PATH );
+			$partes  = array_values( array_filter( explode( '/', $caminho ) ) );
+			$slug    = (string) end( $partes );
+		}
+
+		return self::normalizar_texto( str_replace( array( '-', '_' ), ' ', $slug ) );
+	}
+
+	/**
+	 * Onde a palavra-chave aparece, lugar por lugar.
+	 *
+	 * @param WP_Post $post  Conteúdo.
+	 * @param string  $chave Palavra-chave (vazia usa a do conteúdo).
+	 * @return array chave do lugar => bool
+	 */
+	public static function lugares_chave( $post, $chave = '' ) {
+		$chave = '' !== trim( (string) $chave ) ? trim( (string) $chave ) : self::palavra_chave( $post );
+
+		$lugares = array();
+
+		foreach ( array_keys( self::LUGARES_CHAVE ) as $onde ) {
+			$lugares[ $onde ] = false;
+		}
+
+		if ( '' === $chave ) {
+			return $lugares;
+		}
+
+		$lugares['titulo']    = self::contem_chave( self::titulo( $post ), $chave );
+		$lugares['primeiro']  = self::contem_chave( self::primeiro_paragrafo( $post ), $chave );
+		$lugares['subtitulo'] = self::contem_chave( self::subtitulos( $post ), $chave );
+
+		// A URL é comparada por palavra, não pela frase: o slug curto perde
+		// as ligações ("preparar-empresa-para-venda"), e exigir o artigo
+		// reprovaria exatamente os slugs bem feitos.
+		$lugares['url'] = self::contem_palavras_da_chave( self::url_texto( $post ), $chave );
+
+		return $lugares;
+	}
+
+	/**
 	 * Título que o Anderson escreve: o do campo SEO ou o título do conteúdo.
 	 *
 	 * Mesma regra de SV_Seo_Admin::titulo_base(): o sufixo "| Savitri" é
@@ -664,13 +980,15 @@ class SV_Seo_Analysis {
 	 */
 	public static function analisar( $post ) {
 		$saida = array(
-			'nota'         => 100,
-			'checagens'    => array(),
-			'faltas'       => array(),
-			'avisos'       => array(),
-			'legibilidade' => self::legibilidade( '' ),
-			'noindex'      => false,
-			'palavras'     => 0,
+			'nota'          => 100,
+			'checagens'     => array(),
+			'faltas'        => array(),
+			'avisos'        => array(),
+			'legibilidade'  => self::legibilidade( '' ),
+			'noindex'       => false,
+			'palavras'      => 0,
+			'palavra_chave' => '',
+			'lugares_chave' => array(),
 		);
 
 		if ( ! is_object( $post ) || ! isset( $post->ID ) ) {
@@ -765,6 +1083,55 @@ class SV_Seo_Analysis {
 
 		if ( ! $ok_residuo ) {
 			$saida['faltas'][] = 'O título tem resíduo de cópia ("Copy"). Troque pelo nome definitivo.';
+		}
+
+		// --------------------------------------------------- palavra-chave
+		$chave = self::palavra_chave( $post );
+		$saida['palavra_chave'] = $chave;
+
+		if ( '' === $chave ) {
+			// Sem palavra-chave não há o que conferir: a checagem sai da
+			// conta (null), senão todo conteúdo antigo nasceria reprovado.
+			$saida['checagens']['palavra_chave'] = null;
+			$saida['avisos'][] = 'Sem palavra-chave definida: preencha "Palavra-chave principal" para conferir onde ela aparece.';
+		} else {
+			$lugares = self::lugares_chave( $post, $chave );
+			$achou   = count( array_filter( $lugares ) );
+
+			// Passa quem tem a palavra no título E em pelo menos mais dois
+			// lugares. Exigir os quatro reprovaria página boa por causa do
+			// slug antigo, que não vale a pena mudar (quebra link).
+			$ok_chave = ! empty( $lugares['titulo'] ) && $achou >= 3;
+
+			$saida['checagens']['palavra_chave'] = $ok_chave;
+			$saida['lugares_chave'] = $lugares;
+
+			if ( ! $ok_chave ) {
+				$faltando = array();
+
+				foreach ( self::LUGARES_CHAVE as $onde => $rotulo ) {
+					if ( empty( $lugares[ $onde ] ) ) {
+						$faltando[] = $rotulo;
+					}
+				}
+
+				if ( empty( $lugares['titulo'] ) ) {
+					$saida['faltas'][] = sprintf(
+						'A palavra-chave "%s" não está no título. É o primeiro lugar que o Google olha.',
+						$chave
+					);
+				}
+
+				$outros = array_diff( $faltando, array( 'título' ) );
+
+				if ( ! empty( $outros ) ) {
+					$saida['faltas'][] = sprintf(
+						'A palavra-chave "%s" não aparece em: %s.',
+						$chave,
+						self::listar( $outros )
+					);
+				}
+			}
 		}
 
 		$saida['nota'] = self::nota_das_checagens( $saida['checagens'] );
@@ -867,6 +1234,29 @@ class SV_Seo_Analysis {
 		}
 
 		return 'Precisa de ajuste';
+	}
+
+	/**
+	 * Junta itens em uma frase em português: "a, b e c".
+	 *
+	 * @param array $itens Itens já em texto.
+	 * @return string
+	 */
+	public static function listar( array $itens ) {
+		$itens = array_values( array_filter( array_map( 'strval', $itens ), 'strlen' ) );
+		$n     = count( $itens );
+
+		if ( 0 === $n ) {
+			return '';
+		}
+
+		if ( 1 === $n ) {
+			return $itens[0];
+		}
+
+		$ultimo = array_pop( $itens );
+
+		return implode( ', ', $itens ) . ' e ' . $ultimo;
 	}
 
 	/**

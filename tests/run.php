@@ -1614,6 +1614,11 @@ secao( 'Redirecionamentos: aba do painel' );
 $_GET = array( 'aba' => 'redirecionamentos' );
 igual( 'redirecionamentos', SV_Seo_Admin::aba_atual(), 'aba de redirecionamentos existe' );
 
+$_GET['aba'] = 'analise';
+igual( 'analise', SV_Seo_Admin::aba_atual(), 'aba de análise por página existe' );
+
+$_GET['aba'] = 'redirecionamentos';
+
 ob_start();
 SV_Seo_Admin::render();
 $tab = ob_get_clean();
@@ -2002,6 +2007,90 @@ ok( ! in_array( 'Fora do Google', $a['faltas'], true ), 'noindex nunca entra nas
 $nada = SV_Seo_Analysis::analisar( null );
 igual( 100, $nada['nota'], 'objeto inválido não vira nota zero' );
 igual( array(), $nada['faltas'], 'objeto inválido não inventa falta' );
+
+secao( 'Análise: palavra-chave' );
+
+igual( 'gestao financeira', SV_Seo_Analysis::normalizar_texto( 'Gestão Financeira!' ), 'normaliza acento, caixa e pontuação' );
+igual( 'm a', SV_Seo_Analysis::normalizar_texto( 'M&amp;A' ), 'entidade HTML é decodificada' );
+ok( SV_Seo_Analysis::contem_chave( 'Como fazer a gestão financeira da empresa', 'gestão financeira' ), 'acha a palavra no meio do texto' );
+ok( ! SV_Seo_Analysis::contem_chave( 'O vendedor chegou cedo', 'venda' ), 'não casa palavra dentro de outra' );
+ok( SV_Seo_Analysis::contem_chave( 'o time de vendas', 'venda' ), 'casa a palavra com plural' );
+ok( ! SV_Seo_Analysis::contem_chave( 'qualquer coisa', '' ), 'chave vazia nunca casa' );
+
+$chave_post = post_fake(
+	array(
+		'ID'           => 810,
+		'post_name'    => 'preparar-empresa-para-venda',
+		'post_title'   => 'Como preparar a empresa para a venda',
+		'post_type'    => 'post',
+		'post_content' => '<p>Preparar a empresa para a venda leva tempo. ' . $bom_corpo . '</p><h2>O que fazer antes de vender a empresa</h2><p>Texto final.</p>',
+	)
+);
+SV_Seo_Meta::set( 810, 'focus', 'empresa para a venda' );
+SV_Seo_Meta::set( 810, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+
+$lugares = SV_Seo_Analysis::lugares_chave( $chave_post );
+igual( true, $lugares['titulo'], 'acha no título' );
+igual( true, $lugares['primeiro'], 'acha no primeiro parágrafo' );
+igual( true, $lugares['url'], 'acha na URL (slug)' );
+igual( false, $lugares['subtitulo'], 'subtítulo não tem a chave' );
+
+$a = SV_Seo_Analysis::analisar( $chave_post );
+igual( true, $a['checagens']['palavra_chave'], 'título + outros dois lugares passa, mesmo sem o subtítulo' );
+ok( false === strpos( implode( ' ', $a['faltas'] ), 'palavra-chave' ), 'quem passa não recebe falta de palavra-chave' );
+
+// Só no texto: reprova e diz exatamente o que falta.
+$sem_chave_no_titulo = post_fake(
+	array(
+		'ID'           => 811,
+		'post_name'    => 'guia-do-planejamento',
+		'post_title'   => 'Guia do planejamento',
+		'post_type'    => 'post',
+		'post_content' => '<p>Texto sobre outra coisa. ' . $bom_corpo . '</p>',
+	)
+);
+SV_Seo_Meta::set( 811, 'focus', 'sucessão familiar' );
+SV_Seo_Meta::set( 811, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+$a = SV_Seo_Analysis::analisar( $sem_chave_no_titulo );
+igual( false, $a['checagens']['palavra_chave'], 'sem a chave em lugar nenhum reprova' );
+ok( false !== strpos( implode( ' ', $a['faltas'] ), 'não está no título' ), 'a falta começa pelo título' );
+ok( false !== strpos( implode( ' ', $a['faltas'] ), 'primeiro parágrafo' ), 'a falta nomeia os outros lugares' );
+
+// Sem palavra-chave definida: nem passa nem reprova.
+$sem_chave = post_fake( array( 'ID' => 812, 'post_name' => 'sem-chave', 'post_title' => 'Sem chave', 'post_type' => 'post', 'post_content' => '<p>' . $bom_corpo . '</p>' ) );
+SV_Seo_Meta::set( 812, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+$a = SV_Seo_Analysis::analisar( $sem_chave );
+igual( null, $a['checagens']['palavra_chave'], 'sem chave, a checagem sai da conta' );
+igual( 100, $a['nota'], 'sem chave não baixa a nota' );
+ok( in_array( 'Sem palavra-chave definida: preencha "Palavra-chave principal" para conferir onde ela aparece.', $a['avisos'], true ), 'sem chave vira aviso, com o que fazer' );
+
+// A nota de chave vale 2 de 12 quando medida.
+igual(
+	83,
+	SV_Seo_Analysis::nota_das_checagens(
+		array(
+			'titulo'        => true,
+			'descricao'     => true,
+			'conteudo'      => true,
+			'legibilidade'  => true,
+			'residuo'       => true,
+			'palavra_chave' => false,
+		)
+	),
+	'palavra-chave reprovada tira 2 dos 12 de peso'
+);
+
+// O primeiro parágrafo pula imagem e embed: o texto é que conta.
+$com_imagem = post_fake(
+	array(
+		'ID'           => 813,
+		'post_name'    => 'com-imagem',
+		'post_title'   => 'Com imagem',
+		'post_type'    => 'post',
+		'post_content' => '<figure><img src="a.png" /></figure><p>Planejamento sucessório começa cedo.</p>',
+	)
+);
+igual( 'planejamento sucessorio comeca cedo', SV_Seo_Analysis::primeiro_paragrafo( $com_imagem ), 'o primeiro parágrafo é o texto, não a imagem' );
 
 secao( 'Análise: conta da nota' );
 
