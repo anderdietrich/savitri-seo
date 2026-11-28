@@ -1,0 +1,36 @@
+=== Savitri SEO ===
+Contributors: savitribc
+Tags: seo, schema, sitemap, redirects, meta description
+Requires at least: 6.5
+Tested up to: 7.1
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+
+SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
+
+== Description ==
+
+Plugin próprio de SEO, feito para o site da Savitri Business Consulting.
+
+Recursos:
+
+* Título e meta description por página, com prévia do resultado no Google
+* Open Graph e Twitter Card para compartilhamento em redes
+* Dados estruturados JSON-LD em um único grafo (Organization, WebSite, WebPage, Article, Person, Breadcrumb)
+* Controle de indexação por página e por tipo de conteúdo
+* URL canônica própria, sem duplicar a do WordPress
+* Sitemap XML, redirecionamentos 301/302 e monitor de erros 404
+* Análise de conteúdo com nota, incluindo legibilidade adaptada ao português brasileiro (Martins et al., 1996)
+* Mapa de links internos e detecção de páginas órfãs
+
+== Installation ==
+
+1. Envie a pasta `savitri-seo` para `wp-content/plugins/`, ou instale o zip em Plugins > Adicionar novo > Enviar plugin.
+2. Ative o plugin.
+3. Acesse Savitri > SEO no painel.
+
+== Changelog ==
+
+= 0.1.0 =
+* Esqueleto do plugin: configuração, metadados, saída no head, dados estruturados e menu.
