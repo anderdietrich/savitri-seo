@@ -238,6 +238,9 @@ function wp_get_document_title() { return 'Título do WordPress'; }
 
 function is_singular() { return $GLOBALS['__is_singular'] ?? false; }
 function is_front_page() { return $GLOBALS['__is_front'] ?? false; }
+function is_home() { return $GLOBALS['__is_home'] ?? false; }
+function get_query_var( $k ) { return ( 'paged' === $k ) ? ( $GLOBALS['__paged'] ?? 0 ) : ''; }
+function trailingslashit( $u ) { return rtrim( (string) $u, '/' ) . '/'; }
 function is_404() { return false; }
 function is_feed() { return false; }
 function is_robots() { return false; }
@@ -510,6 +513,66 @@ igual( 'https://savitribc.test/sem-canonical/', SV_Seo_Head::url_canonica( $pd )
 
 igual( 'https://savitribc.test/', SV_Seo_Head::url_canonica( null ), 'home canônica é a raiz' );
 
+secao( 'Bug: canonical da página de posts' );
+
+update_option( 'page_for_posts', 120 );
+$GLOBALS['__is_home']  = true;
+$GLOBALS['__is_front'] = false;
+$GLOBALS['__paged']    = 0;
+
+igual(
+	'https://savitribc.test/exemplo/',
+	SV_Seo_Head::url_canonica( null ),
+	'blog aponta para a própria página, não para a home'
+);
+
+$GLOBALS['__paged'] = 2;
+igual(
+	'https://savitribc.test/exemplo/page/2/',
+	SV_Seo_Head::url_canonica( null ),
+	'página 2 do blog mantém a própria paginação'
+);
+
+$GLOBALS['__is_home']  = false;
+$GLOBALS['__paged']    = 0;
+delete_option( 'page_for_posts' );
+
+secao( 'Bug: og:image sem fallback' );
+
+igual(
+	'https://savitribc.test/logo.png',
+	SV_Seo_Head::imagem_social( null, array( 'logo' => '' ) ),
+	'sem logo configurado, usa o ícone do site'
+);
+igual(
+	'https://savitribc.test/logo-configurado.png',
+	SV_Seo_Head::imagem_social( null, array( 'logo' => 'https://savitribc.test/logo-configurado.png' ) ),
+	'logo configurado tem prioridade'
+);
+
+secao( 'Bug: blocos colados no texto' );
+
+igual(
+	'Boutique de gestão, finanças e M&A Prepara-se para o futuro.',
+	SV_Seo_Head::limpar_texto( '<p>Boutique de gestão, finanças e M&amp;A</p><p>Prepara-se para o futuro.</p>' ),
+	'parágrafos não colam'
+);
+igual(
+	'Terms and Conditions Welcome to Savitri',
+	SV_Seo_Head::limpar_texto( '<h1>Terms and Conditions</h1>Welcome to Savitri' ),
+	'título h1 não cola no texto seguinte'
+);
+igual(
+	'a b c',
+	SV_Seo_Head::limpar_texto( 'a<br>b</br>c' ),
+	'quebra de linha vira espaço'
+);
+igual(
+	'a b',
+	SV_Seo_Head::limpar_texto( 'a<p>b</p>' ),
+	'parágrafo com atributo também separa'
+);
+
 secao( 'Robots' );
 
 update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults(), array( 'noindex_author' => 1 ) ) );
@@ -537,7 +600,22 @@ igual( 'https://savitribc.test/logo-grande.png', SVG_ou( SV_Seo_Head::imagem_soc
 function SVG_ou( $v ) { return $v; }
 
 $pp = post_fake( array( 'ID' => 50, 'post_name' => 'com-imagem' ) );
-igual( '', SV_Seo_Head::imagem_social( $pp, array( 'logo' => '' ) ), 'post sem imagem e sem logo devolve vazio' );
+
+# Antes de ter fallback esta asserção esperava vazio. Agora, sem imagem no
+# post e sem logo configurado, o ícone do site é a última alternativa —
+# e é isso que evita og:image ausente em 100% do site.
+igual(
+	'https://savitribc.test/logo.png',
+	SV_Seo_Head::imagem_social( $pp, array( 'logo' => '' ) ),
+	'post sem imagem cai no ícone do site'
+);
+
+SV_Seo_Meta::set( 50, 'og_image', 77 );
+igual(
+	'https://savitribc.test/img-77.jpg',
+	SV_Seo_Head::imagem_social( $pp, array( 'logo' => '' ) ),
+	'imagem escolhida no post vence o fallback'
+);
 
 secao( 'Schema: Organization' );
 

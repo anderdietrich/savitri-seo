@@ -272,6 +272,19 @@ class SV_Seo_Head {
 			return (string) get_permalink( $post );
 		}
 
+		// Página de posts (o "blog"): é uma página, mas os posts aparecem
+		// nela, então is_singular() é falso e o fallback da home daria
+		// canonical errado — o Google desindexaria o blog inteiro.
+		if ( is_home() && ! is_front_page() ) {
+			$id = (int) get_option( 'page_for_posts' );
+
+			if ( $id > 0 ) {
+				$base = (string) get_permalink( $id );
+
+				return self::com_paginacao( $base );
+			}
+		}
+
 		// Arquivo paginado mantém a própria URL, não a do arquivo limpo.
 		if ( is_category() || is_tag() || is_author() || is_date() ) {
 			$obj = get_queried_object();
@@ -290,6 +303,25 @@ class SV_Seo_Head {
 		$home = home_url( '/' );
 
 		return (string) apply_filters( 'sv_seo_canonical', $home, $post );
+	}
+
+	/**
+	 * Acrescenta a página atual quando a URL é paginada.
+	 *
+	 * O core já resolve isso em get_pagenum_link(); aqui só se evita que a
+	 * página 2 aponte como canônica para a página 1.
+	 *
+	 * @param string $base URL base.
+	 * @return string
+	 */
+	public static function com_paginacao( $base ) {
+		$paged = (int) get_query_var( 'paged' );
+
+		if ( $paged > 1 && '' !== $base ) {
+			return trailingslashit( $base ) . 'page/' . $paged . '/';
+		}
+
+		return $base;
 	}
 
 	/**
@@ -372,7 +404,15 @@ class SV_Seo_Head {
 			}
 		}
 
-		return isset( $org['logo'] ) ? (string) $org['logo'] : '';
+		if ( ! empty( $org['logo'] ) ) {
+			return (string) $org['logo'];
+		}
+
+		// Sem logo configurado, usa o ícone do site: é a mesma imagem que o
+		// schema já usa, e é melhor uma imagem da marca do que nenhuma.
+		$icone = get_site_icon_url( 512 );
+
+		return $icone ? (string) $icone : '';
 	}
 
 	/**
@@ -469,7 +509,13 @@ class SV_Seo_Head {
 	 * @return string
 	 */
 	public static function limpar_texto( $texto ) {
-		$texto = wp_strip_all_tags( (string) $texto );
+		// Fecha de bloco vira espaço ANTES de tirar as tags: sem isso o
+		// strip cola o fim de um parágrafo no começo do outro
+		// ("finanças e M&A Prepara-se para o futuro").
+		$texto = (string) $texto;
+		$texto = preg_replace( '/<\/?(p|h[1-6]|li|div|blockquote|tr|td|th|br)(\s[^>]*)?\/?>/i', ' ', $texto );
+
+		$texto = wp_strip_all_tags( $texto );
 		$texto = html_entity_decode( $texto, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$texto = preg_replace( '/\s+/u', ' ', $texto );
 

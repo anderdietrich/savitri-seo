@@ -6,7 +6,7 @@ Plano completo em `artifacts/plano-plugin-seo.pdf`.
 **Última atualização:** 27/11/2026 23:45
 **Versão atual:** 0.1.0 (instalada e ATIVA no site)
 **Status:** Fase 0 concluída. Fase 1 em andamento.
-**Testes:** 113 asserções, 0 falhas
+**Testes:** 122 asserções, 0 falhas
 
 ---
 
@@ -92,6 +92,12 @@ work/savitri-seo/
 - [x] 1.3 `class-sv-seo-head.php` (title, description, canonical, robots, og/twitter)
 - [x] 1.4 `class-sv-seo-schema.php` (`@graph` com 6 tipos, `@id` únicos e referências válidas)
 
+**Terceira rodada de bugs (revisão da Evy em produção, 23:53):**
+- **GRAVE — canonical do blog apontava para a home.** `/blog-list/` e `/blog-list/page/2/` saíam com canonical `https://savitribc.com.br/`, porque a página de posts não é `is_singular()` e caía no fallback da home. Risco real de desindexar o blog inteiro. Corrigido com `is_home() && ! is_front_page()` + preservação da paginação.
+- `og:image` ausente em 100% do site: `imagem_social()` caía em `$org['logo']` vazio. Agora o último recurso é `get_site_icon_url(512)` (mesma imagem que o schema já usa).
+- Descrição colando blocos sem separador ("finanças e M&A Prepara-se para o futuro"): `wp_strip_all_tags` sem espaço. Agora fecha de bloco (`</p>`, `</h1>`, `<br>`, `</li>`…) vira espaço antes do strip.
+- **PENDENTE DE ENVIO**: o upload falhou com `sv_bridge_locked` — meu IP estourou o limite de 5 falhas/10 min. O bloqueio NÃO se renova enquanto travado; expira 10 min após a última falha. Reenviar e validar.
+
 **Bugs encontrados e corrigidos no site real:**
 - Título da home virava "Home | Site" — pior que o padrão. Agora a home só usa título próprio se houver um salvo.
 - `og:type` saía `article` na home e em páginas; agora `article` só em post.
@@ -143,5 +149,6 @@ work/savitri-seo/
 
 ## Diário de bordo
 - **27/11 23:33** — Esqueleto criado. Decisões tomadas e registradas acima. Rotina de 30 min ativa.
+- **27/11 23:58** — Evy revisou produção e achou 3 bugs meus (canonical do blog → home, og:image ausente, blocos colados). Os três corrigidos e cobertos por teste (122 asserções). Envio bloqueado por `sv_bridge_locked` no meu IP; aguardando a janela.
 - **27/11 23:45** — Fase 0 concluída e Fase 1 adiantada. Plugin ATIVO no site. Home e post já saem com description, og e JSON-LD válido. 113 asserções. Três bugs achados no HTML servido (título da home, og:type, corte de palavra) e corrigidos.
 - **Próximo passo:** tarefa 1.5 — a tela do painel (`class-sv-seo-admin.php`) com nota geral e o que falta; depois 1.6 a 1.8.
