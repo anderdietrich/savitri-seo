@@ -63,7 +63,7 @@ class SV_Seo_Redirects {
 
 		$aba = isset( $_GET['aba'] ) ? sanitize_key( wp_unslash( $_GET['aba'] ) ) : '';
 
-		if ( 'redirecionamentos' !== $aba ) {
+		if ( ! in_array( $aba, array( 'redirecionamentos', '404' ), true ) ) {
 			return;
 		}
 

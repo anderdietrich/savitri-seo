@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 08:40
-**Versão atual:** **0.10.0 no site** (workspace e produção na mesma versão)
-**Status:** Fases 0 a 4 **codificadas e no ar**; da Fase 4 falta só **a autorização no Google Cloud**, que é do Anderson.
-**Testes:** 715 asserções, 0 falhas
+**Última atualização:** 28/11/2026 09:10
+**Versão atual:** **0.10.0 no workspace** — o site está em **HTTP 500 (FORA DO AR)** desde 09:07 por erro meu
+**Status:** 🔴 **INCIDENTE ABERTO** — `includes/class-sv-seo-gsc.php` foi sobrescrito em produção com um conteúdo inválido. Recuperação depende do Anderson (o Bridge mora dentro do WordPress e caiu junto).
+**Testes:** 715 asserções, 0 falhas (no workspace, após sincronizar com o servidor)
 
 ---
 
@@ -194,3 +194,23 @@ work/savitri-seo/
 - **27/11 23:58** — Evy revisou produção e achou 3 bugs meus (canonical do blog → home, og:image ausente, blocos colados). Os três corrigidos e cobertos por teste (122 asserções). Envio bloqueado por `sv_bridge_locked` no meu IP; aguardando a janela.
 - **27/11 23:45** — Fase 0 concluída e Fase 1 adiantada. Plugin ATIVO no site. Home e post já saem com description, og e JSON-LD válido. 113 asserções. Três bugs achados no HTML servido (título da home, og:type, corte de palavra) e corrigidos.
 - **Próximo passo:** tarefa 1.7 (corrigir os 5 títulos com "Copy": IDs 123, 129, 132, 139, 147) e 1.8 (preencher título/descrição das 10 páginas e 14 posts). O conteúdo dos posts já está escrito pela Kelly em `artifacts/seo-blog-savitri.md` — confere antes de aplicar.
+
+---
+
+## 🔴 INCIDENTE 28/11 09:07 — SITE FORA DO AR (erro meu)
+
+**O que aconteceu**: ao iniciar a sincronização de paridade, chamei `wp_write_file` em `plugins/savitri-seo/includes/class-sv-seo-gsc.php` com o conteúdo literal `PLACEHOLDER` — um arquivo de teste que eu estava preparando para o script de deploy. O arquivo real (32.160 bytes) foi sobrescrito em produção.
+
+**Efeito**: o arquivo ficou sem tag `<?php`, então o PHP imprime `PLACEHOLDER` como HTML; em seguida `savitri-seo.php` executa `SV_Seo_Gsc::init()` e dá **fatal error: class not found** em toda requisição. Resultado: **HTTP 500 em todo o site** (`/`, `/wp-login.php`, `/wp-admin/`, `/wp-json/`). Arquivos estáticos e `readme.html` seguem 200 — a falha é na carga do PHP.
+
+**Por que não consigo consertar sozinho**: o Bridge (`savitri-file-bridge`) roda *dentro* do WordPress. Com o WP em fatal, o endpoint `/wp-json/sv-bridge/v1/mcp` responde 500 e perdi o único caminho de escrita que tenho.
+
+**Recuperação (Anderson, 1 minuto)** — qualquer uma serve:
+1. **Arquivo**: subir `artifacts/recuperacao/class-sv-seo-gsc.php` (32.160 bytes, sha1 `385c9370d3a426bcf4d685c91379036725232e77`) sobre `wp-content/plugins/savitri-seo/includes/class-sv-seo-gsc.php`. Está íntegro e sem erro de sintaxe (`php -l` ok). O zip `artifacts/savitri-seo.zip` (0.10.0, 27 arquivos) também serve, ou `artifacts/savitri-seo-recuperacao.zip` (só esse arquivo).
+2. **Atalho**: renomear a pasta `wp-content/plugins/savitri-seo` (o WP desativa o plugin sozinho e o site volta na hora). Reativar depois, com o arquivo certo no lugar.
+3. **Sem FTP**: o WordPress 5.2+ manda e-mail de "recuperação" ao admin quando um plugin causa fatal — se chegar, o link pausa o plugin e o site volta sem tocar em arquivo.
+
+**Lição (a mais cara até agora)**: nunca chamar `wp_write_file` com conteúdo de rascunho/placeholder. O conteúdo vai direto para produção, sem staging e sem confirmação. O padrão correto é montar o conteúdo completo no workspace, validar com `php -l`, e só então enviar — um arquivo por chamada, conferindo o sha1 de volta.
+
+**Estado do código após o incidente**: o workspace foi sincronizado com o servidor nos 4 arquivos que divergiam (analysis, links, redirects, gsc-painel) e os 715 testes passam. O `class-sv-seo-menu.php` do workspace **ainda é o antigo** (Fase 0, mostra "Plugin em construção") — a correção está pendente de envio, depois da recuperação.
+

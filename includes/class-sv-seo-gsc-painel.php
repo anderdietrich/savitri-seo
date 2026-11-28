@@ -25,9 +25,9 @@ class SV_Seo_Gsc_Painel {
 	 * @return void
 	 */
 	public static function painel() {
-		$cfg  = SV_Seo_Gsc::get();
-		$msg  = isset( $_GET['sv_msg'] ) ? sanitize_key( wp_unslash( $_GET['sv_msg'] ) ) : '';
-		$tem  = SV_Seo_Gsc::conectado( $cfg );
+		$cfg = SV_Seo_Gsc::get();
+		$msg = isset( $_GET['sv_msg'] ) ? sanitize_key( wp_unslash( $_GET['sv_msg'] ) ) : '';
+		$tem = SV_Seo_Gsc::conectado( $cfg );
 
 		self::aviso( $msg );
 
@@ -50,18 +50,18 @@ class SV_Seo_Gsc_Painel {
 	 */
 	private static function aviso( $msg ) {
 		$avisos = array(
-			'salvo'            => array( 'ok', 'Credenciais salvas. Falta conectar para o Google liberar a leitura.' ),
-			'salvo_trocou'     => array( 'ok', 'Credenciais salvas. Como o cliente mudou, a conexão anterior foi desfeita: clique em Conectar.' ),
-			'conectado'        => array( 'ok', 'Conta conectada ao Search Console.' ),
-			'desconectado'     => array( 'ok', 'Conta desconectada. Nada foi apagado do Search Console.' ),
-			'atualizado'       => array( 'ok', 'Dados atualizados agora, direto da API.' ),
-			'negado'           => array( 'erro', 'Você recusou a permissão no Google. Sem ela o plugin não consegue ler os dados.' ),
-			'sem_codigo'       => array( 'erro', 'O Google não devolveu o código de autorização. Tente conectar de novo.' ),
-			'estado'           => array( 'erro', 'A sessão de conexão expirou ou não é a mesma. Clique em Conectar de novo.' ),
-			'falhou'           => array( 'erro', 'Não foi possível concluir a conexão. Confira o ID e o segredo do cliente e o endereço de retorno cadastrado no Google Cloud.' ),
-			'url_vazia'        => array( 'erro', 'Escreva o endereço que quer inspecionar.' ),
-			'inspecionado'     => array( 'ok', 'Inspeção concluída.' ),
-			'inspecao_falhou'  => array( 'erro', 'A inspeção não foi concluída. O motivo está no cartão abaixo.' ),
+			'salvo'           => array( 'ok', 'Credenciais salvas. Falta conectar para o Google liberar a leitura.' ),
+			'salvo_trocou'    => array( 'ok', 'Credenciais salvas. Como o cliente mudou, a conexão anterior foi desfeita: clique em Conectar.' ),
+			'conectado'       => array( 'ok', 'Conta conectada ao Search Console.' ),
+			'desconectado'    => array( 'ok', 'Conta desconectada. Nada foi apagado do Search Console.' ),
+			'atualizado'      => array( 'ok', 'Dados atualizados agora, direto da API.' ),
+			'negado'          => array( 'erro', 'Você recusou a permissão no Google. Sem ela o plugin não consegue ler os dados.' ),
+			'sem_codigo'      => array( 'erro', 'O Google não devolveu o código de autorização. Tente conectar de novo.' ),
+			'estado'          => array( 'erro', 'A sessão de conexão expirou ou não é a mesma. Clique em Conectar de novo.' ),
+			'falhou'          => array( 'erro', 'Não foi possível concluir a conexão. Confira o ID e o segredo do cliente e o endereço de retorno cadastrado no Google Cloud.' ),
+			'url_vazia'       => array( 'erro', 'Escreva o endereço que quer inspecionar.' ),
+			'inspecionado'    => array( 'ok', 'Inspeção concluída.' ),
+			'inspecao_falhou' => array( 'erro', 'A inspeção não foi concluída. O motivo está no cartão abaixo.' ),
 		);
 
 		if ( ! isset( $avisos[ $msg ] ) ) {
@@ -109,25 +109,15 @@ class SV_Seo_Gsc_Painel {
 					</div>
 					<div class="sv-card__body">
 						<ol class="sv-gsc-passos">
-							<li>
-								<?php esc_html_e( 'Crie um projeto em console.cloud.google.com e ative a "Google Search Console API" em APIs e serviços.', 'savitri-seo' ); ?>
-							</li>
-							<li>
-								<?php esc_html_e( 'Em "Tela de consentimento OAuth", escolha Externo e preencha só o nome do app e o e-mail de suporte.', 'savitri-seo' ); ?>
-							</li>
-							<li>
-								<?php esc_html_e( 'Em "Credenciais", crie um ID de cliente OAuth do tipo "Aplicativo da Web".', 'savitri-seo' ); ?>
-							</li>
+							<li><?php esc_html_e( 'Crie um projeto em console.cloud.google.com e ative a "Google Search Console API" em APIs e serviços.', 'savitri-seo' ); ?></li>
+							<li><?php esc_html_e( 'Em "Tela de consentimento OAuth", escolha Externo e preencha só o nome do app e o e-mail de suporte.', 'savitri-seo' ); ?></li>
+							<li><?php esc_html_e( 'Em "Credenciais", crie um ID de cliente OAuth do tipo "Aplicativo da Web".', 'savitri-seo' ); ?></li>
 							<li>
 								<?php esc_html_e( 'Cole este endereço em "URIs de redirecionamento autorizados" (é sempre o mesmo):', 'savitri-seo' ); ?>
 								<code class="sv-code"><?php echo esc_html( SV_Seo_Gsc::url_retorno() ); ?></code>
 							</li>
-							<li>
-								<?php esc_html_e( 'Copie o ID e o segredo do cliente para os campos abaixo e clique em Salvar.', 'savitri-seo' ); ?>
-							</li>
-							<li>
-								<?php esc_html_e( 'Clique em Conectar, entre com a conta que administra o Search Console e aceite a leitura.', 'savitri-seo' ); ?>
-							</li>
+							<li><?php esc_html_e( 'Copie o ID e o segredo do cliente para os campos abaixo e clique em Salvar.', 'savitri-seo' ); ?></li>
+							<li><?php esc_html_e( 'Clique em Conectar, entre com a conta que administra o Search Console e aceite a leitura.', 'savitri-seo' ); ?></li>
 						</ol>
 						<p class="sv-help">
 							<?php esc_html_e( 'O plugin pede só leitura (webmasters.readonly): ele não envia sitemap, não pede indexação e não altera nada no Search Console.', 'savitri-seo' ); ?>
@@ -151,12 +141,6 @@ class SV_Seo_Gsc_Painel {
 	 * @return void
 	 */
 	private static function credenciais( $cfg, $pronto ) {
-		$estado = '';
-
-		if ( $pronto && SV_Seo_Gsc::conectado( $cfg ) ) {
-			$estado = '';
-		}
-
 		?>
 		<section class="sv-card">
 			<div class="sv-card__head">
@@ -275,7 +259,7 @@ class SV_Seo_Gsc_Painel {
 					<p class="sv-card__hint">
 						<?php
 						printf(
-							/* translators: 1: data inicial, 2: data final */
+							/* translators: 1: data inicial, 2: data final, 3: propriedade */
 							esc_html__( 'Últimos 28 dias com dados (%1$s a %2$s), propriedade %3$s.', 'savitri-seo' ),
 							esc_html( self::data_br( $periodo['inicio'] ) ),
 							esc_html( self::data_br( $periodo['fim'] ) ),
@@ -333,12 +317,8 @@ class SV_Seo_Gsc_Painel {
 						</div>
 					</div>
 					<div class="sv-card__body">
-						<p class="sv-help">
-							<?php esc_html_e( 'Cliques são as visitas vindas da busca do Google. Impressões são quantas vezes um link do site apareceu. CTR é a fatia de quem clicou, e posição média é o lugar médio no resultado.', 'savitri-seo' ); ?>
-						</p>
-						<p class="sv-help">
-							<?php esc_html_e( 'Consulta com muita impressão e pouco clique costuma ser título ou descrição fracos. Consulta na segunda página é onde um link interno ajuda a subir.', 'savitri-seo' ); ?>
-						</p>
+						<p class="sv-help"><?php esc_html_e( 'Cliques são as visitas vindas da busca do Google. Impressões são quantas vezes um link do site apareceu. CTR é a fatia de quem clicou, e posição média é o lugar médio no resultado.', 'savitri-seo' ); ?></p>
+						<p class="sv-help"><?php esc_html_e( 'Consulta com muita impressão e pouco clique costuma ser título ou descrição fracos. Consulta na segunda página é onde um link interno ajuda a subir.', 'savitri-seo' ); ?></p>
 					</div>
 				</section>
 			</aside>
@@ -472,8 +452,8 @@ class SV_Seo_Gsc_Painel {
 	}
 
 	/**
-	 * Código de país ISO-3166 (minúsculo e de 3 letras, como a API devolve)
-	 * para o nome em português. Só os que o site recebe; o resto fica em código.
+	 * Código de país ISO-3166 (minúsculo, 3 letras, como a API devolve) para
+	 * o nome em português. Só os que o site recebe; o resto fica em código.
 	 *
 	 * @param string $iso Código.
 	 * @return string
@@ -609,12 +589,12 @@ class SV_Seo_Gsc_Painel {
 				<tbody>
 					<?php
 					$linhas = array(
-						'Cobertura'           => isset( $d['cobertura'] ) ? $d['cobertura'] : '',
-						'Indexação'           => SV_Seo_Gsc::rotulo( 'indexacao', isset( $d['indexacao'] ) ? $d['indexacao'] : '' ),
-						'Robots.txt'          => SV_Seo_Gsc::rotulo( 'robots', isset( $d['robots'] ) ? $d['robots'] : '' ),
-						'Busca da página'     => SV_Seo_Gsc::rotulo( 'busca', isset( $d['busca'] ) ? $d['busca'] : '' ),
-						'Canônico do site'    => isset( $d['canonico_site'] ) ? $d['canonico_site'] : '',
-						'Canônico do Google'  => isset( $d['canonico_google'] ) ? $d['canonico_google'] : '',
+						'Cobertura'          => isset( $d['cobertura'] ) ? $d['cobertura'] : '',
+						'Indexação'          => SV_Seo_Gsc::rotulo( 'indexacao', isset( $d['indexacao'] ) ? $d['indexacao'] : '' ),
+						'Robots.txt'         => SV_Seo_Gsc::rotulo( 'robots', isset( $d['robots'] ) ? $d['robots'] : '' ),
+						'Busca da página'    => SV_Seo_Gsc::rotulo( 'busca', isset( $d['busca'] ) ? $d['busca'] : '' ),
+						'Canônico do site'   => isset( $d['canonico_site'] ) ? $d['canonico_site'] : '',
+						'Canônico do Google' => isset( $d['canonico_google'] ) ? $d['canonico_google'] : '',
 					);
 
 					if ( ! empty( $d['ultimo_rastreio'] ) ) {

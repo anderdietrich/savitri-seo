@@ -47,11 +47,11 @@ class SV_Seo_Analysis {
 	 * checagem que não deu para medir (null) sai da conta em vez de reprovar.
 	 */
 	const CHECAGENS = array(
-		'titulo'       => array( 'Título para o Google', 3 ),
-		'descricao'    => array( 'Descrição', 3 ),
-		'conteudo'     => array( 'Tamanho do texto', 1 ),
-		'legibilidade' => array( 'Facilidade de leitura', 2 ),
-		'residuo'      => array( 'Título sem resíduo de cópia', 1 ),
+		'titulo'        => array( 'Título para o Google', 3 ),
+		'descricao'     => array( 'Descrição', 3 ),
+		'conteudo'      => array( 'Tamanho do texto', 1 ),
+		'legibilidade'  => array( 'Facilidade de leitura', 2 ),
+		'residuo'       => array( 'Título sem resíduo de cópia', 1 ),
 		'palavra_chave' => array( 'Palavra-chave nos lugares que contam', 2 ),
 	);
 
@@ -155,7 +155,7 @@ class SV_Seo_Analysis {
 	}
 
 	/**
-	 * Desenha o metabox: nota, leitura e o que falta.
+	 * Desenha o metabox: nota, leitura, palavra-chave e o que falta.
 	 *
 	 * @param WP_Post $post Post em edição.
 	 * @return void
@@ -178,7 +178,7 @@ class SV_Seo_Analysis {
 				'<span class="sv-an__sub">%s</span>',
 				esc_html(
 					sprintf(
-						/* translators: 1: índice, 2: faixa, 3: palavras por frase */
+						/* translators: 1: índice, 2: faixa, 3: palavras por frase, 4: palavras no texto */
 						__( 'Leitura %1$s (%2$s), %3$s palavras por frase, %4$s palavras no texto.', 'savitri-seo' ),
 						self::numero( $leitura['indice'] ),
 						self::rotulo_leitura( $leitura['faixa'] ),
@@ -192,8 +192,8 @@ class SV_Seo_Analysis {
 				'<span class="sv-an__sub">%s</span>',
 				esc_html(
 					sprintf(
-						/* translators: %d: palavras no texto */
-						__( 'Texto curto (%d palavras): a leitura só é medida a partir de %d.', 'savitri-seo' ),
+						/* translators: %1$d: palavras no texto, %2$d: mínimo medido */
+						__( 'Texto curto (%1$d palavras): a leitura só é medida a partir de %2$d.', 'savitri-seo' ),
 						(int) $leitura['palavras'],
 						self::PALAVRAS_LEGIBILIDADE
 					)
@@ -246,6 +246,7 @@ class SV_Seo_Analysis {
 
 		echo '</div>';
 	}
+
 	// ------------------------------------------------------------- legibilidade
 
 	/**
@@ -446,7 +447,7 @@ class SV_Seo_Analysis {
 			return $saida;
 		}
 
-		$frases = self::frases( $texto );
+		$frases  = self::frases( $texto );
 		$silabas = self::silabas( $texto );
 
 		$asl = $palavras / $frases;
@@ -526,7 +527,7 @@ class SV_Seo_Analysis {
 		$linhas = array();
 
 		foreach ( $posts as $post ) {
-			$analise = SV_Seo_Analysis::analisar( $post );
+			$analise = self::analisar( $post );
 
 			$linhas[] = array(
 				'post'    => $post,
@@ -569,7 +570,7 @@ class SV_Seo_Analysis {
 			</div>
 			<div class="sv-score__text">
 				<h2><?php echo esc_html( 'Média das ' . number_format_i18n( count( $linhas ) ) . ' páginas' ); ?></h2>
-				<p><?php esc_html_e( 'A nota olha título, descrição, tamanho do texto e facilidade de leitura. Comece pela primeira da lista: é a que mais precisa.', 'savitri-seo' ); ?></p>
+				<p><?php esc_html_e( 'A nota olha título, descrição, tamanho do texto, facilidade de leitura e palavra-chave. Comece pela primeira da lista: é a que mais precisa.', 'savitri-seo' ); ?></p>
 			</div>
 		</section>
 
@@ -654,9 +655,9 @@ class SV_Seo_Analysis {
 	/**
 	 * Texto normalizado para comparar palavra-chave.
 	 *
-	 * Minúsculas, sem acento e sem pontuação: "M&A" e "m e a" não são a mesma
-	 * coisa, mas "Gestão" e "gestao" são. A comparação é por palavra inteira,
-	 * para "venda" não casar dentro de "vendedor".
+	 * Minúsculas, sem acento e sem pontuação: "Gestão" e "gestao" são a mesma
+	 * palavra para efeito de busca. A comparação é por palavra inteira, para
+	 * "venda" não casar dentro de "vendedor".
 	 *
 	 * @param string $texto Texto cru (pode ter HTML).
 	 * @return string
@@ -761,7 +762,7 @@ class SV_Seo_Analysis {
 	 * palavras de ligação ("para", "a") não são exigidas, mas "empresa" e
 	 * "venda" são — palavra por palavra, inteira.
 	 *
-	 * @param string $texto Texto onde procurar (já normalizado ou não).
+	 * @param string $texto Texto onde procurar (normalizado ou não).
 	 * @param string $chave Palavra-chave.
 	 * @return bool
 	 */
@@ -782,16 +783,14 @@ class SV_Seo_Analysis {
 			}
 		}
 
-		// Chave só de ligação ("a empresa" já não é, mas "de a" seria):
-		// volta para a comparação exata, que é a honesta.
+		// Chave só de ligação ("de a"): volta para a comparação exata, que é
+		// a honesta.
 		if ( empty( $peso ) ) {
 			return self::contem_chave( $texto, $chave );
 		}
 
-		$alvo = $texto;
-
 		foreach ( $peso as $palavra ) {
-			if ( ! self::contem_palavra( $alvo, $palavra ) ) {
+			if ( ! self::contem_palavra( $texto, $palavra ) ) {
 				return false;
 			}
 		}
@@ -838,7 +837,7 @@ class SV_Seo_Analysis {
 	}
 
 	/**
-	 * Subtítulos do conteúdo, um por linha.
+	 * Subtítulos do conteúdo, em um texto só.
 	 *
 	 * @param WP_Post $post Conteúdo.
 	 * @return string
@@ -872,7 +871,7 @@ class SV_Seo_Analysis {
 		$slug = isset( $post->post_name ) ? (string) $post->post_name : '';
 
 		if ( '' === $slug ) {
-			$link = (string) get_permalink( $post );
+			$link    = (string) get_permalink( $post );
 			$caminho = (string) wp_parse_url( $link, PHP_URL_PATH );
 			$partes  = array_values( array_filter( explode( '/', $caminho ) ) );
 			$slug    = (string) end( $partes );
@@ -1024,8 +1023,8 @@ class SV_Seo_Analysis {
 		}
 
 		// ---------------------------------------------------- descrição
-		$tam_desc  = mb_strlen( $desc );
-		$ok_desc   = '' !== $desc && $tam_desc <= self::DESC_MAX;
+		$tam_desc = mb_strlen( $desc );
+		$ok_desc  = '' !== $desc && $tam_desc <= self::DESC_MAX;
 		$saida['checagens']['descricao'] = $ok_desc;
 
 		if ( '' === $desc ) {
@@ -1104,7 +1103,7 @@ class SV_Seo_Analysis {
 			$ok_chave = ! empty( $lugares['titulo'] ) && $achou >= 3;
 
 			$saida['checagens']['palavra_chave'] = $ok_chave;
-			$saida['lugares_chave'] = $lugares;
+			$saida['lugares_chave']              = $lugares;
 
 			if ( ! $ok_chave ) {
 				$faltando = array();

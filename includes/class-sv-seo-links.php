@@ -447,9 +447,9 @@ class SV_Seo_Links {
 	 * @return void
 	 */
 	public static function limpar() {
-		self::$mapa          = null;
-		self::$textos        = array();
-		self::$normalizados  = array();
+		self::$mapa         = null;
+		self::$textos       = array();
+		self::$normalizados = array();
 	}
 
 	/**
@@ -972,8 +972,6 @@ class SV_Seo_Links {
 						);
 
 						foreach ( $linhas as $linha ) :
-							$id = (int) $linha['post']->ID;
-
 							if ( $linha['entradas'] > 0 ) {
 								$situacao = '<span class="sv-tag sv-tag--ok">' . esc_html__( 'Linkada', 'savitri-seo' ) . '</span>';
 							} elseif ( $linha['menu'] ) {

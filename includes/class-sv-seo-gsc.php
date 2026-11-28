@@ -463,8 +463,6 @@ class SV_Seo_Gsc {
 			$api = isset( $dados['error']['message'] ) ? (string) $dados['error']['message'] : '';
 		}
 
-		$base = '';
-
 		if ( 400 === $code ) {
 			$base = 'O Google recusou o pedido (400). Normalmente é a propriedade escrita em formato diferente do cadastrado.';
 		} elseif ( 401 === $code ) {
@@ -554,8 +552,6 @@ class SV_Seo_Gsc {
 		);
 
 		if ( ! $r['ok'] ) {
-			update_option( self::OPTION, array_merge( $cfg, array( 'refresh_token' => '' ) ) );
-
 			return false;
 		}
 
@@ -588,7 +584,13 @@ class SV_Seo_Gsc {
 		}
 
 		if ( ! is_user_logged_in() || ! current_user_can( self::CAP ) ) {
-			wp_die( 'Sem permissão para concluir a conexão com o Search Console.' );
+			// Sem mensagem clara o WordPress devolve uma tela genérica de
+			// "erro crítico" (HTTP 500), que parece defeito do site e não é.
+			wp_die(
+				esc_html__( 'Entre no painel do WordPress com a sua conta de administrador e clique em Conectar de novo. A conexão com o Google precisa terminar no mesmo navegador onde ela começou.', 'savitri-seo' ),
+				esc_html__( 'Conexão com o Search Console', 'savitri-seo' ),
+				array( 'response' => 403, 'back_link' => true )
+			);
 		}
 
 		$estado = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -778,12 +780,12 @@ class SV_Seo_Gsc {
 			$chaves = isset( $linha['keys'] ) && is_array( $linha['keys'] ) ? $linha['keys'] : array();
 
 			$saida[] = array(
-				'chave'       => isset( $chaves[0] ) ? (string) $chaves[0] : '',
-				'chaves'      => array_map( 'strval', $chaves ),
-				'cliques'     => isset( $linha['clicks'] ) ? (int) $linha['clicks'] : 0,
-				'impressoes'  => isset( $linha['impressions'] ) ? (int) $linha['impressions'] : 0,
-				'ctr'         => isset( $linha['ctr'] ) ? (float) $linha['ctr'] : 0.0,
-				'posicao'     => isset( $linha['position'] ) ? round( (float) $linha['position'], 1 ) : 0.0,
+				'chave'      => isset( $chaves[0] ) ? (string) $chaves[0] : '',
+				'chaves'     => array_map( 'strval', $chaves ),
+				'cliques'    => isset( $linha['clicks'] ) ? (int) $linha['clicks'] : 0,
+				'impressoes' => isset( $linha['impressions'] ) ? (int) $linha['impressions'] : 0,
+				'ctr'        => isset( $linha['ctr'] ) ? (float) $linha['ctr'] : 0.0,
+				'posicao'    => isset( $linha['position'] ) ? round( (float) $linha['position'], 1 ) : 0.0,
 			);
 		}
 
@@ -994,13 +996,13 @@ class SV_Seo_Gsc {
 				'DISALLOWED' => 'Robots bloqueia',
 			),
 			'busca'     => array(
-				'SUCCESSFUL'        => 'Buscada com sucesso',
-				'SOFT_404'          => 'Conteúdo tratado como 404',
-				'NOT_FOUND'         => 'Não encontrada (404)',
-				'ACCESS_DENIED'     => 'Acesso negado',
-				'ACCESS_FORBIDDEN'  => 'Acesso proibido (403)',
-				'SERVER_ERROR'      => 'Erro do servidor (5xx)',
-				'REDIRECT_ERROR'    => 'Erro de redirecionamento',
+				'SUCCESSFUL'         => 'Buscada com sucesso',
+				'SOFT_404'           => 'Conteúdo tratado como 404',
+				'NOT_FOUND'          => 'Não encontrada (404)',
+				'ACCESS_DENIED'      => 'Acesso negado',
+				'ACCESS_FORBIDDEN'   => 'Acesso proibido (403)',
+				'SERVER_ERROR'       => 'Erro do servidor (5xx)',
+				'REDIRECT_ERROR'     => 'Erro de redirecionamento',
 				'BLOCKED_ROBOTS_TXT' => 'Bloqueada pelo robots.txt',
 			),
 		);
