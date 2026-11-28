@@ -5,13 +5,6 @@
 
 /* ---------- tabela de links ---------- */
 
-.sv-col-num {
-	width: 1%;
-	text-align: center;
-	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
-}
-
 .sv-table--links td { vertical-align: middle; }
 
 .sv-table--links .sv-name {

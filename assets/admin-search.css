@@ -31,16 +31,17 @@
 	word-break: break-all;
 }
 
+/* Duas tabelas lado a lado só quando as cinco colunas cabem de verdade.
+   Com 520px de mínimo, em telas normais elas empilham; antes ficavam
+   lado a lado em cartões de 377px e a tabela de 512px era cortada pelo
+   overflow do cartão — as colunas CTR e Posição sumiam. */
 .sv-gsc-duas {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));
 	gap: 18px;
 }
 
 @media (max-width: 1100px) {
-	.sv-gsc-duas {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 
 .sv-gsc-chave {
