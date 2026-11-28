@@ -3,7 +3,7 @@
  * Plugin Name:       Savitri SEO
  * Plugin URI:        https://savitribc.com.br
  * Description:       SEO para as páginas e posts do site: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
- * Version:           0.2.0
+ * Version:           0.5.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Savitri Business Consulting
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SV_SEO_VERSION', '0.2.0' );
+define( 'SV_SEO_VERSION', '0.5.0' );
 define( 'SV_SEO_FILE', __FILE__ );
 define( 'SV_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SV_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -25,6 +25,9 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-settings.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-meta.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-head.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-schema.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-sitemap.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -72,7 +75,29 @@ function sv_seo_init() {
 	SV_Seo_Meta::init();
 	SV_Seo_Head::init();
 	SV_Seo_Schema::init();
+	SV_Seo_Sitemap::init();
+	SV_Seo_Redirects::init();
+	SV_Seo_404::init();
 	SV_Seo_Menu::init();
 	SV_Seo_Admin::init();
 }
 add_action( 'plugins_loaded', 'sv_seo_init', 5 );
+
+/**
+ * Refaz as regras de rewrite quando a versão muda.
+ *
+ * A rota do sitemap nasce numa versão nova; sem reflashes as regras
+ * gravadas seguem as antigas e a URL responde 404. A ativação já faz isso,
+ * mas atualizar arquivo por cima não dispara a ativação.
+ *
+ * @return void
+ */
+function sv_seo_talvez_refazer_rewrite() {
+	if ( get_option( 'sv_seo_rewrite_versao' ) === SV_SEO_VERSION ) {
+		return;
+	}
+
+	SV_Seo_Settings::flush_rewrite();
+	update_option( 'sv_seo_rewrite_versao', SV_SEO_VERSION );
+}
+add_action( 'admin_init', 'sv_seo_talvez_refazer_rewrite', 99 );

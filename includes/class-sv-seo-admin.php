@@ -414,8 +414,10 @@ class SV_Seo_Admin {
 	 */
 	public static function abas() {
 		return array(
-			'visao'  => 'Visão geral',
-			'config' => 'Configurações',
+			'visao'           => 'Visão geral',
+			'redirecionamentos' => 'Redirecionamentos',
+			'404'             => 'Endereços não encontrados',
+			'config'          => 'Configurações',
 		);
 	}
 
@@ -477,6 +479,21 @@ class SV_Seo_Admin {
 
 		if ( 'config' === $aba ) {
 			self::render_config();
+		} elseif ( 'redirecionamentos' === $aba ) {
+			// Guarda de propósito: se o arquivo do módulo ainda não estiver no
+			// servidor (janela entre um envio e outro), a aba avisa em vez de
+			// derrubar a tela inteira com erro fatal.
+			if ( class_exists( 'SV_Seo_Redirects' ) ) {
+				SV_Seo_Redirects::render();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo de redirecionamentos ainda não foi enviado para o servidor.</div>';
+			}
+		} elseif ( '404' === $aba ) {
+			if ( class_exists( 'SV_Seo_404' ) ) {
+				SV_Seo_404::render();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo de registro de 404 ainda não foi enviado para o servidor.</div>';
+			}
 		} else {
 			self::render_visao( $resumo );
 		}

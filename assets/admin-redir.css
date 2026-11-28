@@ -1,0 +1,94 @@
+/* ---------- redirecionamentos ---------- */
+
+.sv-col-num {
+	width: 1%;
+	white-space: nowrap;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.sv-code {
+	display: inline-block;
+	max-width: 340px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12px;
+	color: var(--sv-ink);
+	white-space: nowrap;
+}
+
+.sv-inline-form {
+	margin: 0;
+}
+
+.sv-app .sv-link--danger,
+.sv-app .sv-link--danger:link,
+.sv-app .sv-link--danger:visited {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #b3261e;
+	font-size: 12.5px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.sv-app .sv-link--danger:hover,
+.sv-app .sv-link--danger:focus {
+	color: #8c1d18;
+	text-decoration: underline;
+}
+
+.sv-tag--gone {
+	background: #fdecea;
+	color: #b3261e;
+}
+
+/* ---------- aviso de resultado ---------- */
+
+.sv-notice {
+	margin: 0 0 14px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	border-left: 4px solid var(--sv-blue);
+	background: #eef5ff;
+	font-size: 13px;
+	color: var(--sv-ink);
+}
+
+.sv-notice--ok {
+	border-left-color: #12a15a;
+	background: var(--sv-green-soft);
+	color: #0b5c34;
+}
+
+.sv-notice--erro {
+	border-left-color: var(--sv-red);
+	background: #fdecea;
+	color: #8c1d18;
+}
+
+.sv-form--tight .sv-field {
+	margin-bottom: 12px;
+}
+
+.sv-app .sv-field select {
+	width: 100%;
+	max-width: 100%;
+	min-height: 36px;
+	padding: 6px 10px;
+	border: 1px solid #c9d3e0;
+	border-radius: 9px;
+	background: #fff;
+	color: var(--sv-ink);
+	font-size: 13.5px;
+	box-shadow: none;
+}
+
+.sv-app .sv-field select:focus {
+	border-color: var(--sv-blue);
+	box-shadow: 0 0 0 1px var(--sv-blue);
+	outline: 2px solid transparent;
+}

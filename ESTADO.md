@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 00:55
-**Versão atual:** 0.2.0 (instalada e ATIVA no site)
-**Status:** Fase 0 concluída. Fase 1 em andamento.
-**Testes:** 199 asserções, 0 falhas
+**Última atualização:** 28/11/2026 06:35
+**Versão atual:** 0.5.0 no workspace **e no site**
+**Status:** Fases 0 e 1 concluídas; 2.1, 2.2 e 2.3 no ar e validadas em produção.
+**Testes:** 342 asserções, 0 falhas
 
 ---
 
@@ -112,14 +112,14 @@ work/savitri-seo/
 - [x] 1.4 `class-sv-seo-schema.php`: `@graph` com Organization/ProfessionalService, WebSite, WebPage, Article, Person, BreadcrumbList
 - [x] 1.5 `class-sv-seo-admin.php`: tela principal (nota geral, o que falta), aba de configurações, colunas na lista de posts/páginas
 - [x] 1.6 Purgar LiteSpeed ao salvar post
-- [ ] 1.7 Corrigir os 5 títulos com "Copy" (IDs 123, 129, 132, 139, 147)
-- [ ] 1.8 Preencher título e descrição das 10 páginas e 14 posts (valores iniciais sensatos, derivados do conteúdo)
+- [x] 1.7 Corrigir os 5 títulos com "Copy" (IDs 123, 129, 132, 139, 147)
+- [x] 1.8 Preencher título e descrição das 10 páginas e 14 posts (valores iniciais sensatos, derivados do conteúdo)
 
 ### Fase 2 — Indexação e endereços
-- [ ] 2.1 `class-sv-seo-sitemap.php`: `/sv-sitemap.xml`, só URLs indexáveis, desligar o do core
-- [ ] 2.2 `class-sv-seo-redirects.php`: tabela, CRUD no painel, `template_redirect` prio 1, **só destino interno** (evitar open redirect)
-- [ ] 2.3 `class-sv-seo-404.php`: log de 404 (agrupado por URL, com contagem) + botão "criar redirecionamento"
-- [ ] 2.4 noindex de anexo e de autor; desligar páginas de anexo
+- [x] 2.1 `class-sv-seo-sitemap.php`: `/sv-sitemap.xml`, só URLs indexáveis, desligar o do core
+- [x] 2.2 `class-sv-seo-redirects.php`: tabela, CRUD no painel, `template_redirect` prio 1, **só destino interno** (evitar open redirect) — **no site e validado**
+- [x] 2.3 `class-sv-seo-404.php`: log de 404 (agrupado por URL, com contagem) + botão "criar redirecionamento" — **no site e validado**
+- [~] 2.4 noindex de anexo/autor/data/busca — **código já existe** em `class-sv-seo-head.php` (linhas 177-189) e nasce ligado; falta conferir no HTML servido de uma página de anexo/autor
 - [ ] 2.5 llms.txt do plugin (corrigido, sem links mortos) + desligar o do Elementor
 
 ### Fase 3 — Análise de conteúdo
@@ -143,8 +143,20 @@ work/savitri-seo/
 ---
 
 ## Diário de bordo (novo)
+- **28/11 06:35** — **2.2 e 2.3 entregues e validadas no site (0.5.0)**. 2.2: faltavam 2 envios; subi `class-sv-seo-admin.php` e o principal conferindo HTTP 200 entre eles, e restaurei `class-sv-seo-redirects.php` para os bytes exatos da versão testada (sha1 `75e50106…` confere com o local). **Prova em produção**: regra `/sv-teste-301/` → `/planilhas-inteligentes/` respondeu **301** com `location` correto; `/sv-teste-410/` respondeu **410**; home e `/wp-admin/` recusados como origem; destino externo, `//evil`, `javascript:` e `savitribc.com.br.evil.example` todos recusados. 2.3: `SV_Seo_404` — tabela `wp_sv_seo_404` (`UNIQUE KEY url`), agrupa por URL com contador, guarda o primeiro referer (sem esquema/query), **ignora robô de busca e arquivo estático** (`.css`, `.png`, `.pdf`…), recusa home/painel/API, e o botão "Criar 301" cria a regra e tira a linha do log. **Prova em produção**: duas visitas a `/sv-link-quebrado-teste/` viraram **uma linha com hits=2** e referer `savitribc.com.br/blog-list/`; robô não registra. Log de teste esvaziado (0 linhas, 0 regras).
+- **Lição desta rodada**: escrevi de memória um `class-sv-seo-redirects.php` inteiro no servidor em vez de reenviar os bytes testados — o site não caiu porque a classe só é carregada pelo principal antigo (0.3.0), mas foi sorte. **Sempre reenviar os bytes do workspace, nunca reescrever de cabeça.**
+- **Stub do teste**: as duas tabelas dividiam o mesmo array do `Fake_WPDB`, então apagar uma linha do log mexia nas regras; agora cada linha guarda `__tabela` e o fake filtra. Também precisou honrar `ORDER BY hits DESC`.
+- **28/11 03:05** — Tarefa 2.2 (redirecionamentos) **codificada e testada, mas NÃO subida**. `SV_Seo_Redirects` (0.4.0): tabela `wp_sv_seo_redirects` por dbDelta na primeira visita (`init` prio 5, não `admin_init`: sem login a tabela nunca nasceria), `UNIQUE KEY origem`, colunas hits/ultimo. Regras 301/302/410 aplicadas em `template_redirect` prio 1 via `resolver()` (separado do `exit` para poder testar). **Trava de open redirect**: `normalizar_destino()` só aceita caminho interno ou URL com o host do site (recusa `//host`, `javascript:`, `data:`, `https://savitribc.test.evil.com`), e regra antiga com destino externo é ignorada na leitura. `e_reservado()` impede home, `/wp-admin`, `/wp-login`, `/wp-json`, `/wp-content`, `/wp-includes` como origem. Aba nova "Redirecionamentos" (form + lista + apagar com nonce, aviso de resultado), CSS em `assets/admin-redir.css` (arquivo próprio para subir sozinho). Purga LiteSpeed nas duas pontas ao salvar. **296 asserções, 0 falhas** — inclui `Fake_WPDB` com insert/update/delete/query; lição: `prepare()` falso precisa pôr as aspas do `%s` (o core põe), senão o `WHERE origem = %s` não casa.
+- **28/11 03:10 — ONDE PAREI**: no servidor já estão, e são inofensivos (o `savitri-seo.php` do site ainda é o 0.3.0 e não os carrega): `includes/class-sv-seo-redirects.php` e `assets/admin-redir.css`. **Faltam 2 envios**, nesta ordem: (1) `includes/class-sv-seo-admin.php` (aba "Redirecionamentos" + dispatch com guarda `class_exists`), (2) `savitri-seo.php` (require do módulo + `SV_Seo_Redirects::init()` + versão 0.4.0) **por último**, conferindo HTTP 200 entre os dois. O sha1 do redirects no servidor (`d192e8a1…`, 24788 bytes) difere do local (`75e50106…`, 24950) só por comentário/indentação — se quiser paridade exata, reenviar antes do principal. Depois disso: testar no site com uma regra de teste (ex. `/teste-redir-xyz/` → `/`) em 301, conferir o cabeçalho `Location`, e apagar a regra.
+- **28/11 02:20** — Tarefa 2.1 concluída e no site (0.3.0). `SV_Seo_Sitemap`: rota `sv-sitemap.xml` por rewrite **com segunda porta pelo caminho cru da URL** (a regra de rewrite só vale depois de um flush, e atualizar arquivo por cima não dispara a ativação); `wp_sitemaps_enabled` desligado pelo filtro; `robots.txt` ganha a linha `Sitemap:` sem duplicar. Lista = posts e páginas publicados, fora os marcados noindex, deduplicada. XML só com `loc` e `lastmod` (o Google ignora `changefreq`/`priority` desde 2023). Também acrescentei `sv_seo_talvez_refazer_rewrite()` em `admin_init` 99, que reflasha as regras quando `SV_SEO_VERSION` muda. **Validado no site**: `/sv-sitemap.xml` 200 `application/xml`, 23 URLs (14 posts + 9 páginas, sem o vCard em noindex, sem rascunho, sem duplicata), XML parseável; `/wp-sitemap.xml` agora 404; robots.txt com a linha nova; home, blog e post em 200. 227 asserções. Deploy na ordem certa (include do sitemap → principal) conferindo HTTP 200 entre os dois.
+- **28/11 01:40** — Tarefas 1.7 e 1.8 concluídas. **1.7**: já estava feita (títulos trocados e slugs antigos preservados de propósito, para não quebrar links); conferido no HTML servido, nenhum "Copy" no `<title>`/`<h1>` — só no slug de uma URL, o que é inofensivo. **1.8**: os 14 posts já tinham título e descrição próprios; faltavam as 10 páginas, agora todas com `_svseo_title`/`_svseo_desc` derivados do conteúdo real (home 52+142, blog, planilhas, perfis, termos, privacidade, LPs) e `vcard-nadia` em **noindex** (cartão de visita, sem valor de busca). **Bug achado e corrigido (0.2.1)**: a página de posts ("Blog") não é `is_singular()`, então título e descrição gravados nela nunca saíam — o HTML mostrava só o widget de listagem e o JSON-LD saía sem `WebPage`. Novo `SV_Seo_Head::post_da_pagina_de_posts()` resolve a página de `page_for_posts` e o `url_canonica()` mantém a paginação nela. Validado no site: `/blog-list/` e `/blog-list/page/2/` com título, description, canonical próprio e grafo com WebPage+BreadcrumbList. 205 asserções, deploy na ordem certa (include → principal), HTTP 200 na home, blog e post.
 - **28/11 00:55** — Tarefa 1.5 entregue e no site (0.2.0): tela única com abas "Visão geral" e "Configurações", nota 0-100, seis indicadores clicáveis de problema, tabela "O que ajustar" com link direto para o editor, card "O que já está ligado", coluna SEO nas listas de posts/páginas e CSS novo (`assets/admin.css`, `.sv-app`). A "nota de tamanho" mede o título que o Anderson escreve, não o título com o sufixo "| Savitri Business Consulting" — senão o site inteiro apareceria como "título longo" por causa de uma escolha única. 199 asserções. Enviado na ordem certa (assets → includes → principal), HTTP 200 na home, blog e LP.
 - **Pendência imediata**: as abas de configuração salvam via options.php; ainda não testei o POST real no site (não tenho login do wp-admin). Wording dos campos é final.
+
+## Onde parei / o que vem depois
+- **28/11 06:35** — 2.2 e 2.3 **no site e validadas em produção**. Plugin na **0.5.0**.
+- Próximo: **2.4** (conferir no HTML servido o noindex de anexo/autor — o código já existe), depois **2.5 llms.txt**, depois Fase 3.
+- **Cuidado aprendido**: `wp_parse_url()` com segundo argumento precisa de stub próprio no teste (assinatura com `$componente = -1`) — o stub antigo sem parâmetro derrubou uma asserção.
 
 ## Pendente do Anderson
 - Projeto no Google Cloud para a Fase 4 (Search Console no painel).

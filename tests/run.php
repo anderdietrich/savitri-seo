@@ -279,7 +279,7 @@ function mysql2date( $formato, $data, $utc = false ) {
 	return gmdate( $formato, strtotime( $data ) );
 }
 
-function wp_parse_url( $url ) { return parse_url( $url ); }
+function wp_parse_url( $url, $componente = -1 ) { return ( -1 === $componente ) ? parse_url( $url ) : parse_url( $url, $componente ); }
 
 function get_post_types( $args = array(), $out = 'names' ) {
 	return array( 'post', 'page', 'attachment' );
@@ -299,6 +299,14 @@ function wp_is_post_revision( $id ) { return false; }
 function wp_get_document_title() { return 'Título do WordPress'; }
 
 function is_singular() { return $GLOBALS['__is_singular'] ?? false; }
+function is_admin() { return $GLOBALS['__is_admin'] ?? false; }
+function current_time( $tipo = 'mysql', $gmt = false ) {
+	return 'mysql' === $tipo ? gmdate( 'Y-m-d H:i:s' ) : time();
+}
+function dbDelta( $sql ) {
+	$GLOBALS['__dbdelta'][] = $sql;
+	return array();
+}
 function is_front_page() { return $GLOBALS['__is_front'] ?? false; }
 function is_home() { return $GLOBALS['__is_home'] ?? false; }
 function get_query_var( $k ) { return ( 'paged' === $k ) ? ( $GLOBALS['__paged'] ?? 0 ) : ''; }
@@ -329,6 +337,12 @@ function admin_url( $path = '' ) { return 'https://savitribc.test/wp-admin/' . $
 function wp_safe_redirect( $url ) {}
 function wp_die( $msg = '', $titulo = '', $args = array() ) {}
 function flush_rewrite_rules( $hard = true ) {}
+function add_rewrite_rule( $regex, $query, $pos = 'bottom' ) {
+	$GLOBALS['__rewrites'][] = array( $regex, $query, $pos );
+	return true;
+}
+function status_header( $codigo ) { $GLOBALS['__status'] = $codigo; }
+function nocache_headers() { $GLOBALS['__nocache'] = true; }
 function add_menu_page( $t, $m, $cap, $slug, $cb, $icone = '', $pos = null ) {
 	if ( ! isset( $GLOBALS['menu'] ) || ! is_array( $GLOBALS['menu'] ) ) {
 		$GLOBALS['menu'] = array();
@@ -357,6 +371,221 @@ class WP_Post {
 class WP_Term {}
 class WP_User {}
 
+/**
+ * $wpdb falso.
+ *
+ * Guarda as linhas em memória e entende o subconjunto de SQL que o plugin
+ * usa: SELECT ... WHERE origem = %s / ORDER BY id DESC LIMIT %d, INSERT,
+ * UPDATE ... SET hits = hits + 1, DELETE. O prepare só troca os placeholders,
+ * na ordem — nada de preg_replace, que interpreta a barra invertida.
+ */
+class Fake_WPDB {
+
+	public $prefix = 'wp_';
+	public $linhas = array();
+	public $ultimo  = 0;
+	public $consultas = array();
+
+	public function get_charset_collate() {
+		return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+	}
+
+	public function prepare( $sql, ...$args ) {
+		if ( 1 === count( $args ) && is_array( $args[0] ) ) {
+			$args = $args[0];
+		}
+
+		$partes = explode( '%', $sql );
+		$saida  = $partes[0];
+		$i      = 0;
+
+		for ( $n = 1; $n < count( $partes ); $n++ ) {
+			$p = $partes[ $n ];
+			$tipo = substr( $p, 0, 1 );
+
+			if ( in_array( $tipo, array( 's', 'd', 'f' ), true ) ) {
+				$valor = isset( $args[ $i ] ) ? $args[ $i ] : '';
+				$i++;
+				// O core põe aspas em %s (e escapa o conteúdo); %d sai cru.
+				$saida .= ( 's' === $tipo ) ? "'" . addslashes( (string) $valor ) . "'" : (string) $valor;
+				$saida .= substr( $p, 1 );
+			} else {
+				$saida .= '%' . $p;
+			}
+		}
+
+		return $saida;
+	}
+
+	public function query( $sql ) {
+		$this->consultas[] = $sql;
+		$tabela            = $this->tabela_do_sql( $sql );
+
+		if ( preg_match( "/UPDATE\s+(\S+)\s+SET\s+hits\s*=\s*hits\s*\+\s*1.*WHERE\s+id\s*=\s*(\d+)/i", $sql, $m ) ) {
+			$id = (int) $m[2];
+			foreach ( $this->linhas as $k => $l ) {
+				if ( isset( $l['__tabela'] ) && $l['__tabela'] !== $tabela ) {
+					continue;
+				}
+				if ( (int) $l['id'] === $id ) {
+					$this->linhas[ $k ]['hits'] = (int) $l['hits'] + 1;
+					if ( preg_match( "/ultimo\s*=\s*'([^']*)'/", $sql, $mm ) ) {
+						$this->linhas[ $k ]['ultimo'] = $mm[1];
+					}
+					return 1;
+				}
+			}
+			return 1;
+		}
+
+		if ( preg_match( '/^\s*DELETE\s+FROM\s+\S+\s+WHERE\s+id\s*=\s*(\d+)/i', $sql, $m ) ) {
+			$id = (int) $m[1];
+			foreach ( $this->linhas as $k => $l ) {
+				if ( (int) $l['id'] === $id ) {
+					unset( $this->linhas[ $k ] );
+					$this->linhas = array_values( $this->linhas );
+					return 1;
+				}
+			}
+			return 0;
+		}
+
+		if ( preg_match( '/^\s*DELETE\s+FROM\s+\S+\s*$/i', $sql ) ) {
+			$this->linhas = array();
+			return 1;
+		}
+
+		return 1;
+	}
+
+	/**
+	 * Nome da tabela citado no SQL, para o fake separar as tabelas.
+	 *
+	 * @param string $sql Consulta.
+	 * @return string
+	 */
+	public function tabela_do_sql( $sql ) {
+		if ( preg_match( '/(?:FROM|UPDATE|INTO|DELETE\s+FROM)\s+(\S+)/i', $sql, $m ) ) {
+			return trim( $m[1], '`' );
+		}
+
+		return '';
+	}
+
+	public function get_row( $sql ) {
+		$this->consultas[] = $sql;
+		$tabela = $this->tabela_do_sql( $sql );
+
+		if ( preg_match( "/WHERE\s+origem\s*=\s*'((?:[^'\\\\]|\\\\.)*)'/i", $sql, $m ) ) {
+			$origem = stripcslashes( $m[1] );
+			foreach ( $this->linhas as $l ) {
+				if ( isset( $l['__tabela'] ) && $l['__tabela'] !== $tabela ) {
+					continue;
+				}
+				if ( isset( $l['origem'] ) && $l['origem'] === $origem ) {
+					return (object) $l;
+				}
+			}
+		}
+
+		if ( preg_match( "/WHERE\s+url\s*=\s*'((?:[^'\\\\]|\\\\.)*)'/i", $sql, $m ) ) {
+			$url = stripcslashes( $m[1] );
+			foreach ( $this->linhas as $l ) {
+				if ( isset( $l['__tabela'] ) && $l['__tabela'] !== $tabela ) {
+					continue;
+				}
+				if ( isset( $l['url'] ) && $l['url'] === $url ) {
+					return (object) $l;
+				}
+			}
+		}
+
+		return null;
+	}
+
+	public function get_results( $sql ) {
+		$this->consultas[] = $sql;
+
+		$tabela = $this->tabela_do_sql( $sql );
+		$linhas = array_values(
+			array_filter(
+				$this->linhas,
+				function ( $l ) use ( $tabela ) {
+					return ! isset( $l['__tabela'] ) || $l['__tabela'] === $tabela;
+				}
+			)
+		);
+
+		if ( preg_match( '/ORDER\s+BY\s+hits\s+DESC/i', $sql ) ) {
+			usort( $linhas, function ( $a, $b ) {
+				$ha = isset( $a['hits'] ) ? (int) $a['hits'] : 0;
+				$hb = isset( $b['hits'] ) ? (int) $b['hits'] : 0;
+				return ( $hb <=> $ha ) ?: ( (int) $b['id'] <=> (int) $a['id'] );
+			} );
+		} else {
+			usort( $linhas, function ( $a, $b ) { return $b['id'] <=> $a['id']; } );
+		}
+
+		if ( preg_match( '/LIMIT\s+(\d+)/i', $sql, $m ) ) {
+			$linhas = array_slice( $linhas, 0, (int) $m[1] );
+		}
+
+		return array_map( function ( $l ) { return (object) $l; }, $linhas );
+	}
+
+	public function insert( $tabela, $dados, $formatos = null ) {
+		$this->ultimo = $this->ultimo + 1;
+		$linha        = array( 'id' => $this->ultimo );
+
+		foreach ( array( 'origem', 'destino', 'tipo', 'hits', 'criado', 'ultimo', 'url', 'referer', 'primeiro' ) as $campo ) {
+			$linha[ $campo ] = array_key_exists( $campo, $dados ) ? $dados[ $campo ] : null;
+		}
+
+		$linha['__tabela'] = (string) $tabela;
+
+		$this->linhas[] = $linha;
+
+		return 1;
+	}
+
+	public function update( $tabela, $dados, $onde, $f = null, $wf = null ) {
+		$id = isset( $onde['id'] ) ? (int) $onde['id'] : 0;
+
+		foreach ( $this->linhas as $k => $l ) {
+			if ( isset( $l['__tabela'] ) && $l['__tabela'] !== (string) $tabela ) {
+				continue;
+			}
+			if ( (int) $l['id'] === $id ) {
+				foreach ( $dados as $campo => $valor ) {
+					$this->linhas[ $k ][ $campo ] = $valor;
+				}
+				return 1;
+			}
+		}
+
+		return 0;
+	}
+
+	public function delete( $tabela, $onde, $formatos = null ) {
+		$id = isset( $onde['id'] ) ? (int) $onde['id'] : 0;
+
+		foreach ( $this->linhas as $k => $l ) {
+			if ( isset( $l['__tabela'] ) && $l['__tabela'] !== (string) $tabela ) {
+				continue;
+			}
+			if ( (int) $l['id'] === $id ) {
+				unset( $this->linhas[ $k ] );
+				$this->linhas = array_values( $this->linhas );
+				return 1;
+			}
+		}
+
+		return 0;
+	}
+}
+
+$GLOBALS['wpdb'] = new Fake_WPDB();
+
 function post_fake( $dados = array() ) {
 	$p = new WP_Post();
 	foreach ( $dados as $k => $v ) {
@@ -377,6 +606,9 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-settings.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-meta.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-head.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-schema.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-sitemap.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -630,6 +862,60 @@ igual(
 	SV_Seo_Head::imagem_social( null, array( 'logo' => 'https://savitribc.test/logo-configurado.png' ) ),
 	'logo configurado tem prioridade'
 );
+
+secao( 'Bug: página de posts sem título e descrição próprios' );
+
+// A página "Blog" é a lista de posts: nela is_singular() é falso e o objeto
+// consultado é o loop, não a página. Sem tratar o caso, o título e a
+// descrição gravados nela não saíam no HTML.
+$blog = post_fake(
+	array(
+		'ID'        => 120,
+		'post_type' => 'page',
+		'post_title' => 'Blog',
+		'post_name' => 'blog-list',
+	)
+);
+
+$GLOBALS['__get_posts']   = array( $blog );
+$GLOBALS['__is_home']     = true;
+$GLOBALS['__is_front']    = false;
+$GLOBALS['__is_singular'] = false;
+$GLOBALS['__queried']     = null;
+update_option( 'page_for_posts', 120 );
+
+igual( 120, SV_Seo_Head::post_atual()->ID, 'blog resolve a página configurada' );
+igual( 'Blog', SV_Seo_Head::post_atual()->post_title, 'post_atual devolve a página do blog, não o loop' );
+
+SV_Seo_Meta::set( 120, 'title', 'Blog Savitri: gestão, finanças e M&A' );
+SV_Seo_Meta::set( 120, 'desc', 'Artigos sobre gestão, finanças e M&A.' );
+
+igual(
+	'Blog Savitri: gestão, finanças e M&A',
+	SV_Seo_Head::filtrar_titulo( 'Blog – Savitri Business Consulting' ),
+	'título próprio do blog vence o do WordPress'
+);
+igual(
+	'Artigos sobre gestão, finanças e M&A.',
+	SV_Seo_Head::montar_descricao( $blog, '%resumo%' ),
+	'descrição própria do blog é usada'
+);
+
+$GLOBALS['__paged'] = 3;
+igual(
+	'https://savitribc.test/blog-list/page/3/',
+	SV_Seo_Head::url_canonica( $blog ),
+	'blog paginado não aponta a canônica para a página 1'
+);
+$GLOBALS['__paged'] = 0;
+
+// A home continua sem objeto: o título dela é o do WordPress.
+$GLOBALS['__is_front'] = true;
+igual( null, SV_Seo_Head::post_atual(), 'home não vira página de posts' );
+$GLOBALS['__is_front']    = false;
+$GLOBALS['__is_home']     = false;
+$GLOBALS['__get_posts']   = array();
+delete_option( 'page_for_posts' );
 
 secao( 'Bug: blocos colados no texto' );
 
@@ -1129,17 +1415,316 @@ ok( false !== strpos( $src_meta, 'DOING_AUTOSAVE' ), 'salvamento ignora autosave
 $src_schema = file_get_contents( SV_SEO_DIR . 'includes/class-sv-seo-schema.php' );
 ok( false !== strpos( $src_schema, "is_404()" ), 'schema não sai em 404' );
 
+secao( 'Sitemap' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+
+ok( SV_Seo_Sitemap::ligado(), 'sitemap nasce ligado' );
+igual( false, SV_Seo_Sitemap::desligar_core( true ), 'sitemap do core é desligado quando o nosso está no ar' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults(), array( 'sitemap_enabled' => 0 ) ) );
+igual( true, SV_Seo_Sitemap::desligar_core( true ), 'com o nosso desligado, o do core continua' );
+igual( 'User-agent: *', trim( SV_Seo_Sitemap::robots( 'User-agent: *' ) ), 'robots.txt não ganha Sitemap desligado' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+igual( 'https://savitribc.test/sv-sitemap.xml', SV_Seo_Sitemap::url(), 'URL do sitemap' );
+ok( false !== strpos( SV_Seo_Sitemap::robots( 'User-agent: *' ), 'Sitemap: https://savitribc.test/sv-sitemap.xml' ), 'robots.txt aponta o nosso sitemap' );
+igual( 1, substr_count( SV_Seo_Sitemap::robots( "User-agent: *\nSitemap: https://savitribc.test/sv-sitemap.xml" ), 'Sitemap:' ), 'linha do sitemap não duplica' );
+
+SV_Seo_Sitemap::registrar_rota();
+$GLOBALS['__server_uri'] = '/sv-sitemap.xml';
+$_SERVER['REQUEST_URI']  = '/sv-sitemap.xml?r=123';
+ok( SV_Seo_Sitemap::requisicao(), 'rota responde pelo caminho da URL, mesmo sem rewrite' );
+$_SERVER['REQUEST_URI'] = '/outra-pagina/';
+ok( ! SV_Seo_Sitemap::requisicao(), 'outra URL não é o sitemap' );
+unset( $_SERVER['REQUEST_URI'] );
+
+ok( ! empty( $GLOBALS['__rewrites'] ), 'rota do sitemap é registrada' );
+igual( 'index.php?sv_seo_sitemap=1', $GLOBALS['__rewrites'][0][1], 'rewrite aponta para a query var' );
+
+$p1 = post_fake( array( 'ID' => 501, 'post_type' => 'post', 'post_name' => 'primeiro', 'post_modified_gmt' => '2026-11-25 12:00:00' ) );
+$p2 = post_fake( array( 'ID' => 502, 'post_type' => 'page', 'post_name' => 'segunda', 'post_modified_gmt' => '2026-11-24 09:00:00' ) );
+$p3 = post_fake( array( 'ID' => 503, 'post_type' => 'page', 'post_name' => 'escondida' ) );
+$GLOBALS['__get_posts'] = array( $p1, $p2, $p3 );
+SV_Seo_Meta::set( 503, 'robots', 'noindex' );
+
+$e = SV_Seo_Sitemap::entradas();
+igual( 2, count( $e ), 'noindex fica fora do sitemap' );
+igual( 'https://savitribc.test/primeiro/', $e[0]['loc'], 'URL do post entra' );
+igual( '2026-11-25T12:00:00+00:00', $e[0]['lastmod'], 'lastmod em ISO 8601' );
+igual( 'https://savitribc.test/segunda/', $e[1]['loc'], 'página entra também' );
+
+$xml = SV_Seo_Sitemap::xml();
+ok( false !== strpos( $xml, '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' ), 'xml com namespace do padrão' );
+igual( 2, substr_count( $xml, '<loc>' ), 'uma entrada por URL indexável' );
+ok( false === strpos( $xml, '<changefreq>' ), 'sem changefreq (ignorado pelo Google)' );
+ok( false === strpos( $xml, '<priority>' ), 'sem priority (ignorado pelo Google)' );
+ok( false === strpos( $xml, 'escondida' ), 'noindex não vaza no xml' );
+
+$GLOBALS['__get_posts'] = array();
+delete_post_meta( 503, '_svseo_robots' );
+
+secao( 'Redirecionamentos: normalização' );
+
+$GLOBALS['wpdb']->linhas = array();
+delete_option( 'sv_seo_redirects_db' );
+
+igual( '/pagina-antiga/', SV_Seo_Redirects::normalizar_origem( '/pagina-antiga' ), 'origem sem barra final ganha a barra' );
+igual( '/pagina-antiga/', SV_Seo_Redirects::normalizar_origem( 'https://savitribc.test/pagina-antiga/' ), 'URL do próprio site vira caminho' );
+igual( '/pagina-antiga/', SV_Seo_Redirects::normalizar_origem( 'https://www.savitribc.test/pagina-antiga/?utm=x#y' ), 'www, query e fragmento saem da chave' );
+igual( '', SV_Seo_Redirects::normalizar_origem( 'https://outro.site/pagina/' ), 'origem de outro site é recusada' );
+igual( '/arquivo.xml', SV_Seo_Redirects::normalizar_origem( '/arquivo.xml' ), 'arquivo com extensão mantém o caminho sem barra' );
+igual( '/', SV_Seo_Redirects::normalizar_origem( '/' ), 'home normaliza para /' );
+
+ok( SV_Seo_Redirects::e_reservado( '/' ), 'a home não pode ser origem' );
+ok( SV_Seo_Redirects::e_reservado( '/wp-admin/options.php' ), 'o painel não pode ser origem' );
+ok( SV_Seo_Redirects::e_reservado( '/wp-json/wp/v2/posts' ), 'a API não pode ser origem' );
+ok( ! SV_Seo_Redirects::e_reservado( '/planilhas-inteligentes/' ), 'página comum pode ser origem' );
+
+secao( 'Redirecionamentos: destino só interno (open redirect)' );
+
+igual( '', SV_Seo_Redirects::normalizar_destino( 'https://outro.site/x/' ), 'destino de outro host é recusado' );
+igual( '', SV_Seo_Redirects::normalizar_destino( '//outro.site/x/' ), 'URL protocol-relative é recusada' );
+igual( '', SV_Seo_Redirects::normalizar_destino( 'javascript:alert(1)' ), 'esquema javascript: é recusado' );
+igual( '', SV_Seo_Redirects::normalizar_destino( 'data:text/html,<script>alert(1)</script>' ), 'esquema data: é recusado' );
+igual( '', SV_Seo_Redirects::normalizar_destino( 'https://savitribc.test.evil.com/x/' ), 'host que só começa igual é recusado' );
+igual( '/pagina-nova/', SV_Seo_Redirects::normalizar_destino( '/pagina-nova' ), 'caminho interno é aceito com barra' );
+igual( '/pagina-nova/', SV_Seo_Redirects::normalizar_destino( 'https://savitribc.test/pagina-nova/' ), 'URL do próprio host vira caminho' );
+igual( '/busca/?s=seo', SV_Seo_Redirects::normalizar_destino( 'https://savitribc.test/busca/?s=seo' ), 'query interna é preservada' );
+
+secao( 'Redirecionamentos: esquema da tabela' );
+
+SV_Seo_Redirects::instalar();
+ok( ! empty( $GLOBALS['__dbdelta'] ), 'instalar() chama dbDelta' );
+ok( false !== strpos( $GLOBALS['__dbdelta'][0], 'wp_sv_seo_redirects' ), 'cria a tabela com o prefixo' );
+ok( false !== strpos( $GLOBALS['__dbdelta'][0], 'UNIQUE KEY origem' ), 'origem é única: uma regra por endereço' );
+igual( '1', get_option( 'sv_seo_redirects_db' ), 'versão do esquema fica gravada' );
+ok( SV_Seo_Redirects::pronta(), 'tabela pronta depois de instalar' );
+
+secao( 'Redirecionamentos: CRUD e resolução' );
+
+ok( SV_Seo_Redirects::registrar( '/pagina-antiga', '/pagina-nova', 301 ), 'grava uma regra 301' );
+ok( ! SV_Seo_Redirects::registrar( '/outra', 'https://outro.site/x', 301 ), 'regra com destino externo não é gravada' );
+ok( ! SV_Seo_Redirects::registrar( '/', '/pagina-nova', 301 ), 'regra na home não é gravada' );
+ok( ! SV_Seo_Redirects::registrar( '/a', '/a', 301 ), 'regra com destino igual à origem não é gravada' );
+ok( ! SV_Seo_Redirects::registrar( '/b', '/c', 999 ), 'código fora da lista branca não é gravado' );
+
+$r = SV_Seo_Redirects::encontrar( '/pagina-antiga/' );
+ok( $r && '/pagina-nova/' === $r->destino, 'acha pela origem com barra' );
+$r = SV_Seo_Redirects::encontrar( '/pagina-antiga' );
+ok( $r && '/pagina-nova/' === $r->destino, 'acha pela origem sem barra' );
+igual( null, SV_Seo_Redirects::encontrar( '/nao-existe/' ), 'origem sem regra devolve null' );
+
+$alvo = SV_Seo_Redirects::resolver( '/pagina-antiga/' );
+ok( is_array( $alvo ) && 301 === $alvo['tipo'], 'resolver devolve 301' );
+igual( 'https://savitribc.test/pagina-nova/', $alvo['url'], 'destino vira URL do site' );
+igual( null, SV_Seo_Redirects::resolver( '/' ), 'home nunca é redirecionada' );
+igual( null, SV_Seo_Redirects::resolver( '/sem-regra/' ), 'caminho sem regra não redireciona' );
+
+// Regra gravada antes da trava de host: não pode virar open redirect agora.
+$GLOBALS['wpdb']->linhas[] = array(
+	'id'      => 900,
+	'origem'  => '/legado/',
+	'destino' => 'https://outro.site/x',
+	'tipo'    => 301,
+	'hits'    => 0,
+	'criado'  => '2026-11-01 00:00:00',
+	'ultimo'  => null,
+);
+igual( null, SV_Seo_Redirects::resolver( '/legado/' ), 'regra antiga com destino externo é ignorada' );
+SV_Seo_Redirects::apagar( 900 );
+
+secao( 'Redirecionamentos: 410 e contador' );
+
+ok( SV_Seo_Redirects::registrar( '/sumiu', '', 410 ), 'grava um 410 sem destino' );
+$alvo = SV_Seo_Redirects::resolver( '/sumiu/' );
+ok( is_array( $alvo ) && 410 === $alvo['tipo'], '410 resolvido' );
+igual( '', $alvo['url'], '410 não tem destino' );
+
+$antes = (int) $GLOBALS['wpdb']->linhas[ count( $GLOBALS['wpdb']->linhas ) - 1 ]['hits'];
+SV_Seo_Redirects::contar( (int) SV_Seo_Redirects::encontrar( '/sumiu/' )->id );
+$depois = 0;
+foreach ( $GLOBALS['wpdb']->linhas as $l ) {
+	if ( '/sumiu/' === $l['origem'] ) {
+		$depois = (int) $l['hits'];
+	}
+}
+igual( $antes + 1, $depois, 'contar() incrementa o acesso' );
+
+secao( 'Redirecionamentos: formulário' );
+
+igual( 'ok', SV_Seo_Redirects::processar_salvar( array( 'origem' => '/form-novo', 'destino' => '/form-destino/', 'tipo' => 301 ) ), 'formulário grava uma regra válida' );
+ok( null !== SV_Seo_Redirects::encontrar( '/form-novo/' ), 'a regra do formulário existe' );
+
+igual( 'destino_invalido', SV_Seo_Redirects::processar_salvar( array( 'origem' => '/form-x', 'destino' => 'https://outro.site/', 'tipo' => 301 ) ), 'formulário recusa destino externo' );
+igual( 'origem_invalida', SV_Seo_Redirects::processar_salvar( array( 'origem' => '/', 'destino' => '/x/', 'tipo' => 301 ) ), 'formulário recusa a home como origem' );
+igual( 'mesmo_destino', SV_Seo_Redirects::processar_salvar( array( 'origem' => '/igual/', 'destino' => '/igual/', 'tipo' => 301 ) ), 'formulário recusa destino igual à origem' );
+igual( 'origem_invalida', SV_Seo_Redirects::processar_salvar( array( 'origem' => 'https://outro.site/x/', 'destino' => '/y/', 'tipo' => 301 ) ), 'formulário recusa origem de outro site' );
+
+// Regravar a mesma origem atualiza, não duplica.
+$qtd_antes = count( $GLOBALS['wpdb']->linhas );
+SV_Seo_Redirects::processar_salvar( array( 'origem' => '/form-novo', 'destino' => '/outro-destino/', 'tipo' => 302 ) );
+igual( $qtd_antes, count( $GLOBALS['wpdb']->linhas ), 'regravar a mesma origem não duplica a linha' );
+$r = SV_Seo_Redirects::encontrar( '/form-novo/' );
+igual( 302, (int) $r->tipo, 'regravar troca o código' );
+igual( '/outro-destino/', $r->destino, 'regravar troca o destino' );
+
+// A purga do cache é o que faz a regra valer na hora.
+$GLOBALS['__purged'] = array();
+add_action( 'litespeed_purge_url', function ( $url ) { $GLOBALS['__purged'][] = $url; } );
+SV_Seo_Redirects::processar_salvar( array( 'origem' => '/com-purga', 'destino' => '/destino-purga/', 'tipo' => 301 ) );
+ok( in_array( 'https://savitribc.test/com-purga/', $GLOBALS['__purged'], true ), 'purga a URL de origem' );
+ok( in_array( 'https://savitribc.test/destino-purga/', $GLOBALS['__purged'], true ), 'purga a URL de destino' );
+
+$id = (int) SV_Seo_Redirects::encontrar( '/com-purga/' )->id;
+ok( SV_Seo_Redirects::apagar( $id ), 'apaga a regra' );
+igual( null, SV_Seo_Redirects::encontrar( '/com-purga/' ), 'regra apagada não é encontrada' );
+ok( ! SV_Seo_Redirects::apagar( 0 ), 'apagar com id 0 é recusado' );
+
+secao( 'Redirecionamentos: aba do painel' );
+
+$_GET = array( 'aba' => 'redirecionamentos' );
+igual( 'redirecionamentos', SV_Seo_Admin::aba_atual(), 'aba de redirecionamentos existe' );
+
+ob_start();
+SV_Seo_Admin::render();
+$tab = ob_get_clean();
+$_GET = array();
+
+ok( false !== strpos( $tab, 'name="action" value="sv_seo_redir_salvar"' ), 'aba tem o formulário de criação' );
+ok( false !== strpos( $tab, 'name="sv_seo_redir_nonce"' ), 'formulário carrega o nonce' );
+ok( false !== strpos( $tab, '/pagina-antiga/' ), 'lista mostra as regras gravadas' );
+ok( false !== strpos( $tab, 'sv_seo_redir_apagar' ), 'lista tem o botão de apagar' );
+
+$_GET = array( 'aba' => 'redirecionamentos', 'sv_msg' => 'destino_invalido' );
+ob_start();
+SV_Seo_Admin::render();
+$tab = ob_get_clean();
+$_GET = array();
+ok( false !== strpos( $tab, 'sv-notice--erro' ), 'resultado da gravação aparece como aviso' );
+
+secao( 'Redirecionamentos: sem tabela não quebra' );
+
+delete_option( 'sv_seo_redirects_db' );
+igual( null, SV_Seo_Redirects::resolver( '/pagina-antiga/' ), 'sem esquema instalado, não consulta' );
+igual( array(), SV_Seo_Redirects::listar(), 'sem esquema instalado, a lista vem vazia' );
+ok( ! SV_Seo_Redirects::registrar( '/x', '/y', 301 ), 'sem esquema instalado, não grava' );
+SV_Seo_Redirects::instalar();
+
+// Nonce nos dois handlers HTTP.
+$src_redir = file_get_contents( SV_SEO_DIR . 'includes/class-sv-seo-redirects.php' );
+ok( false !== strpos( $src_redir, 'wp_verify_nonce' ), 'handlers de redirecionamento validam nonce' );
+ok( false !== strpos( $src_redir, 'current_user_can( SV_Seo_Settings::CAP )' ), 'handlers checam permissão' );
+ok( false !== strpos( $src_redir, 'wp_safe_redirect( (string) $alvo' ), 'redirecionamento usa wp_safe_redirect' );
+
+$GLOBALS['wpdb']->linhas = array();
+
 secao( 'Arquivos do plugin' );
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'assets/admin.css' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css' ) as $arq ) {
 	ok( is_readable( SV_SEO_DIR . $arq ), "existe: {$arq}" );
 }
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php' ) as $arq ) {
 	$cmd = escapeshellarg( PHP_BINARY ) . ' -l ' . escapeshellarg( SV_SEO_DIR . $arq ) . ' 2>&1';
 	$out = shell_exec( $cmd );
 	ok( false !== strpos( (string) $out, 'No syntax errors' ), "sintaxe ok: {$arq}" );
 }
+
+// ------------------------------------------------------------ 404 (tarefa 2.3)
+
+secao( 'Monitor de 404' );
+
+$GLOBALS['wpdb']->linhas = array();
+$GLOBALS['wpdb']->ultimo = 0;
+delete_option( 'sv_seo_redirects_db' );
+delete_option( 'sv_seo_404_db' );
+$GLOBALS['__dbdelta'] = array();
+
+igual( false, SV_Seo_404::pronta(), 'sem a option, o módulo não está pronto' );
+igual( array(), SV_Seo_404::listar(), 'lista vazia enquanto a tabela não existe' );
+igual( false, SV_Seo_404::registrar( '/qualquer/', '' ), 'não grava antes de a tabela existir' );
+
+SV_Seo_404::talvez_instalar();
+igual( '1', (string) get_option( 'sv_seo_404_db' ), 'instalação grava a versão do esquema' );
+igual( true, SV_Seo_404::pronta(), 'depois de instalar, está pronto' );
+ok( false !== strpos( implode( "\n", (array) $GLOBALS['__dbdelta'] ), 'sv_seo_404' ), 'dbDelta recebeu a tabela do log' );
+ok( false !== strpos( implode( "\n", (array) $GLOBALS['__dbdelta'] ), 'UNIQUE KEY url' ), 'a URL é única: o log agrupa por endereço' );
+
+// O que fica fora do log.
+igual( true, SV_Seo_404::ignorar( '/' ), 'a home nunca entra no log' );
+igual( true, SV_Seo_404::ignorar( '/wp-admin/admin.php' ), 'o painel nunca entra no log' );
+igual( true, SV_Seo_404::ignorar( '/wp-content/uploads/foto.png' ), 'imagem quebrada não entra no log' );
+igual( true, SV_Seo_404::ignorar( '/tema/estilo.css' ), 'CSS quebrado não entra no log' );
+igual( true, SV_Seo_404::ignorar( '/wp-json/sv-bridge/v1/mcp' ), 'a API não entra no log' );
+igual( false, SV_Seo_404::ignorar( '/pagina-que-nao-existe/' ), 'página quebrada entra no log' );
+igual( false, SV_Seo_404::ignorar( '/blog/artigo-antigo' ), 'caminho sem extensão entra no log' );
+
+// Robô de busca não é link quebrado.
+igual( true, SV_Seo_404::e_robo( 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' ), 'Googlebot é reconhecido como robô' );
+igual( true, SV_Seo_404::e_robo( 'Mozilla/5.0 (compatible; bingbot/2.0)' ), 'bingbot é reconhecido como robô' );
+igual( false, SV_Seo_404::e_robo( 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' ), 'navegador comum não é robô' );
+igual( false, SV_Seo_404::e_robo( '' ), 'sem user agent não é tratado como robô' );
+
+// Registro e agrupamento.
+igual( true, SV_Seo_404::registrar( '/pagina-quebrada/', 'https://google.com/search?q=x' ), 'primeira visita grava a linha' );
+igual( 1, count( SV_Seo_404::listar() ), 'uma linha só para o mesmo endereço' );
+
+$linha = SV_Seo_404::listar()[0];
+igual( '/pagina-quebrada/', $linha->url, 'a URL é guardada com a barra final canônica' );
+igual( 1, (int) $linha->hits, 'a primeira visita conta 1' );
+igual( 'google.com/search', $linha->referer, 'o referer perde esquema e query' );
+
+SV_Seo_404::registrar( '/pagina-quebrada/', 'https://savitribc.com.br/blog/' );
+SV_Seo_404::registrar( '/pagina-quebrada/', '' );
+
+igual( 1, count( SV_Seo_404::listar() ), 'a segunda visita não cria linha nova' );
+igual( 3, (int) SV_Seo_404::listar()[0]->hits, 'as visitas somam no contador' );
+igual( 'google.com/search', SV_Seo_404::listar()[0]->referer, 'o primeiro referer é preservado' );
+
+igual( false, SV_Seo_404::registrar( '/wp-admin/', '' ), 'endereço reservado é recusado no registro' );
+igual( false, SV_Seo_404::registrar( '/arquivo.pdf', '' ), 'PDF quebrado é recusado no registro' );
+
+SV_Seo_404::registrar( '/outro-erro/', '' );
+SV_Seo_404::registrar( '/outro-erro/', '' );
+
+$lista = SV_Seo_404::listar();
+igual( 2, count( $lista ), 'dois endereços distintos, duas linhas' );
+igual( '/pagina-quebrada/', $lista[0]->url, 'lista vem do mais acessado para o menos' );
+igual( '/outro-erro/', $lista[1]->url, 'o menos acessado fica depois' );
+igual( 2, SV_Seo_404::total(), 'o total conta as linhas do log' );
+
+// Botão "criar redirecionamento".
+delete_option( 'sv_seo_redirects_db' );
+SV_Seo_Redirects::talvez_instalar();
+
+$id_404 = (int) SV_Seo_404::listar()[1]->id;
+igual( 'destino_invalido', SV_Seo_404::criar_redirecionamento( '/outro-erro/', 'https://evil.example/x', $id_404 ), 'destino externo é recusado' );
+igual( 'origem_invalida', SV_Seo_404::criar_redirecionamento( '/', '/blog/', 0 ), 'a home não vira origem' );
+igual( 2, count( SV_Seo_404::listar() ), 'recusa não tira a linha do log' );
+
+igual( 'ok', SV_Seo_404::criar_redirecionamento( '/outro-erro/', '/blog-list/', $id_404 ), 'o botão cria o redirecionamento' );
+igual( 1, count( SV_Seo_404::listar() ), 'a linha sai do log depois de virar redirecionamento' );
+
+$criada = SV_Seo_Redirects::resolver( '/outro-erro/' );
+ok( is_array( $criada ), 'a regra criada responde no módulo de redirecionamento' );
+igual( 301, (int) $criada['tipo'], 'a regra do 404 nasce 301' );
+igual( 'https://savitribc.test/blog-list/', (string) $criada['url'], 'a regra aponta para o destino pedido' );
+
+igual( true, SV_Seo_404::apagar( (int) SV_Seo_404::listar()[0]->id ), 'apagar uma linha funciona' );
+igual( 0, SV_Seo_404::total(), 'o log ficou vazio' );
+
+SV_Seo_404::registrar( '/mais-um/', '' );
+igual( true, SV_Seo_404::limpar(), 'esvaziar o log funciona' );
+igual( 0, SV_Seo_404::total(), 'depois de esvaziar não sobra linha' );
+
+// O log não pode mudar o que o Google indexa.
+$cfg404 = SV_Seo_Settings::defaults();
+igual( 1, $cfg404['sitemap_enabled'], 'o log não desliga o sitemap' );
+ok( ! isset( $cfg404['log_404'] ), 'o log não introduziu um interruptor que possa desligar indexação' );
+
+$GLOBALS['wpdb']->linhas = array();
+$GLOBALS['wpdb']->ultimo = 0;
 
 // ---------------------------------------------------------------- resultado
 

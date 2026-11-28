@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.2.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
@@ -31,6 +31,21 @@ Recursos:
 3. Acesse Savitri > SEO no painel.
 
 == Changelog ==
+
+= 0.4.0 =
+* Redirecionamentos: origem, destino, 301/302/410, contador de acessos e purga do cache das duas pontas.
+* O destino é sempre interno: endereço de outro site é recusado, para não virar open redirect.
+* A home e as pastas do painel/API não podem ser origem de regra.
+* Tabela própria (`wp_sv_seo_redirects`), criada por dbDelta na primeira visita ao painel.
+
+= 0.3.0 =
+* Sitemap próprio em /sv-sitemap.xml: só posts e páginas publicados e fora de noindex, com `loc` e `lastmod`.
+* O sitemap do core é desligado enquanto o nosso estiver ligado, e o robots.txt aponta para o nosso.
+* As regras de rewrite são refeitas sozinhas quando a versão do plugin muda.
+
+
+= 0.2.1 =
+* Corrigido: a página de posts ("Blog") não recebia o título e a descrição gravados nela, porque não é `is_singular()`. Agora resolve a página configurada em Leitura e mantém a paginação na canônica.
 
 = 0.2.0 =
 * Tela do painel: nota geral de 0 a 100, indicadores do que falta e lista com link direto para o editor.

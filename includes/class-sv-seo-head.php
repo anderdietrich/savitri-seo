@@ -269,6 +269,13 @@ class SV_Seo_Head {
 				return $salvo;
 			}
 
+			// A página de posts chega aqui como objeto (para ter título e
+			// descrição próprios), mas continua paginada: /page/2/ não pode
+			// apontar como canônica para /page/1/.
+			if ( is_home() && ! is_front_page() && (int) $post->ID === (int) get_option( 'page_for_posts' ) ) {
+				return self::com_paginacao( (string) get_permalink( $post ) );
+			}
+
 			return (string) get_permalink( $post );
 		}
 
@@ -421,11 +428,39 @@ class SV_Seo_Head {
 	 * @return WP_Post|null
 	 */
 	public static function post_atual() {
-		if ( ! is_singular() ) {
+		if ( is_singular() ) {
+			$post = get_queried_object();
+
+			return ( $post instanceof WP_Post ) ? $post : null;
+		}
+
+		$post = self::post_da_pagina_de_posts();
+
+		return $post ? $post : null;
+	}
+
+	/**
+	 * Página configurada como lista de posts ("Blog"), quando é a tela atual.
+	 *
+	 * A página de posts não é is_singular(): o objeto consultado é o loop de
+	 * posts, não ela. Sem isto, o título e a descrição gravados nela nunca
+	 * apareciam, e o HTML saía só com o widget de listagem. O canonical já
+	 * tratava esse caso; o resto do <head> não.
+	 *
+	 * @return WP_Post|null
+	 */
+	public static function post_da_pagina_de_posts() {
+		if ( ! is_home() || is_front_page() ) {
 			return null;
 		}
 
-		$post = get_queried_object();
+		$id = (int) get_option( 'page_for_posts' );
+
+		if ( $id <= 0 ) {
+			return null;
+		}
+
+		$post = get_post( $id );
 
 		return ( $post instanceof WP_Post ) ? $post : null;
 	}
