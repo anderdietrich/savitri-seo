@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 06:35
-**Versão atual:** 0.5.0 no workspace **e no site**
-**Status:** Fases 0 e 1 concluídas; 2.1, 2.2 e 2.3 no ar e validadas em produção.
-**Testes:** 342 asserções, 0 falhas
+**Última atualização:** 28/11/2026 07:40
+**Versão atual:** 0.6.0 no workspace **e no site**
+**Status:** Fases 0 e 1 concluídas; **Fase 2 fechada** (2.1 a 2.5 no ar e validadas em produção).
+**Testes:** 373 asserções, 0 falhas
 
 ---
 
@@ -119,8 +119,8 @@ work/savitri-seo/
 - [x] 2.1 `class-sv-seo-sitemap.php`: `/sv-sitemap.xml`, só URLs indexáveis, desligar o do core
 - [x] 2.2 `class-sv-seo-redirects.php`: tabela, CRUD no painel, `template_redirect` prio 1, **só destino interno** (evitar open redirect) — **no site e validado**
 - [x] 2.3 `class-sv-seo-404.php`: log de 404 (agrupado por URL, com contagem) + botão "criar redirecionamento" — **no site e validado**
-- [~] 2.4 noindex de anexo/autor/data/busca — **código já existe** em `class-sv-seo-head.php` (linhas 177-189) e nasce ligado; falta conferir no HTML servido de uma página de anexo/autor
-- [ ] 2.5 llms.txt do plugin (corrigido, sem links mortos) + desligar o do Elementor
+- [x] 2.4 noindex de anexo/autor/data/busca — **validado no HTML servido**: autor (`/author/anderdietrich-cwb/`) sai `max-image-preview:large, noindex`; busca (`?s=`) sai `noindex, follow`; arquivo de data (`/2026/`) sai `noindex`. **Anexo não tem HTML**: os 128 anexos do site são todos imagem, e `/us/` responde **301** para o arquivo em `wp-content/uploads/` — não existe página duplicada para desindexar.
+- [x] 2.5 llms.txt do plugin (corrigido, sem links mortos) + desligar o do Elementor — **no site e validado**
 
 ### Fase 3 — Análise de conteúdo
 - [ ] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto
@@ -133,6 +133,9 @@ work/savitri-seo/
 - [ ] 4.1 OAuth + Search Analytics
 - [ ] 4.2 URL Inspection
 - [ ] 4.3 **PENDENTE DO ANDERSON**: criar projeto no Google Cloud e autorizar
+
+### Fase 2.6 — pendências que sobraram da 2.5
+- [ ] 2.6 Botão "Assumir o llms.txt" na aba de configurações (código do `aviso_llms_fisico()` já escrito e testado nesta rodada, mas **não subido**: exigiria subir `class-sv-seo-admin.php` + `assets/admin.css` junto). Hoje o arquivo físico já foi renomeado por script, então nada está bloqueado — mas se alguém (Hostinger Tools, outro plugin) recriar o `llms.txt` na raiz, ele volta a ganhar da rota **sem aviso no painel**.
 
 ### Instalação e validação
 - [ ] I.1 Enviar ao site na ordem correta (dependências primeiro)
@@ -153,9 +156,13 @@ work/savitri-seo/
 - **28/11 00:55** — Tarefa 1.5 entregue e no site (0.2.0): tela única com abas "Visão geral" e "Configurações", nota 0-100, seis indicadores clicáveis de problema, tabela "O que ajustar" com link direto para o editor, card "O que já está ligado", coluna SEO nas listas de posts/páginas e CSS novo (`assets/admin.css`, `.sv-app`). A "nota de tamanho" mede o título que o Anderson escreve, não o título com o sufixo "| Savitri Business Consulting" — senão o site inteiro apareceria como "título longo" por causa de uma escolha única. 199 asserções. Enviado na ordem certa (assets → includes → principal), HTTP 200 na home, blog e LP.
 - **Pendência imediata**: as abas de configuração salvam via options.php; ainda não testei o POST real no site (não tenho login do wp-admin). Wording dos campos é final.
 
+- **28/11 07:40** — **2.4 e 2.5 concluídas; Fase 2 fechada. Plugin 0.6.0 no site.** *2.4*: validado no HTML servido — autor e busca com `noindex`, arquivo de data com `noindex`, e **anexo não tem página HTML** (128 anexos, todos imagem; `/us/` dá 301 para o arquivo em uploads), então nada duplicado a desindexar. *2.5*: o `/llms.txt` do site **não era do Elementor**, era um **arquivo físico na raiz** de 7.710 bytes gerado pelo plugin *Hostinger Tools* (que já não está instalado) — e arquivo físico ganha de qualquer rota do WordPress, por isso o plugin nunca conseguiria servir o dele. Dos 30 links daquele arquivo, **12 davam 404** (`/home-en/`, `/blog-list-pt/`, `/nadia-dietrich-pt/`, `/privacy-policy-pt/`…), além de `M&amp;A` cru no resumo (entidade HTML não decodificada). Novo módulo `includes/class-sv-seo-llms.php`: rota `llms.txt` com as duas portas (query var + caminho cru, igual ao sitemap), conteúdo montado da **mesma lista do sitemap** (publicado, fora noindex), seções `# nome` / `> resumo` / `## Posts` / `## Páginas` / `## Optional` como a proposta do llmstxt.org define, colchetes escapados, entidades decodificadas, descrição limitada a 160. `assumir()` renomeia o arquivo físico para `llms.txt.bak-savitri` (**nunca apaga**, e um segundo backup ganha data no nome para não sobrescrever bytes que não são nossos). Deploy na ordem (include novo → HTTP 200 → principal → HTTP 200), sha1 conferido nos dois. **Validado em produção**: `/llms.txt` 200 com `x-powered-by: PHP` (agora é a rota), 25 links, **0 quebrados**, `M&A` correto, home/blog/LP/post/sitemap todos 200. **373 asserções, 0 falhas.**
+- **Lição da rodada**: antes de culpar "o plugin X" (Elementor), conferir os headers — arquivo físico não tem `x-powered-by`/`x-litespeed-cache`, rota tem. Foi o que separou o diagnóstico certo do errado.
+
 ## Onde parei / o que vem depois
-- **28/11 06:35** — 2.2 e 2.3 **no site e validadas em produção**. Plugin na **0.5.0**.
-- Próximo: **2.4** (conferir no HTML servido o noindex de anexo/autor — o código já existe), depois **2.5 llms.txt**, depois Fase 3.
+- **28/11 07:40** — **Fase 2 fechada** (2.1–2.5 no ar e validadas). Plugin na **0.6.0**.
+- Próximo: **Fase 3, tarefa 3.1** (`class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto) — a base já existe em `SV_Seo_Admin::avaliar()`, a 3.1 é extrair/turbinar para o painel e para o metabox. Depois 3.2 (Martins 1996), 3.3 (palavra-chave), 3.4 (links internos), 3.5 (resíduo/título longo).
+- **2.6 aberta** (botão "Assumir o llms.txt" no painel): código pronto e testado, só não subido. Não bloqueia nada hoje.
 - **Cuidado aprendido**: `wp_parse_url()` com segundo argumento precisa de stub próprio no teste (assinatura com `$componente = -1`) — o stub antigo sem parâmetro derrubou uma asserção.
 
 ## Pendente do Anderson

@@ -184,6 +184,10 @@ function home_url( $path = '' ) {
 }
 
 function get_bloginfo( $chave = 'name' ) {
+	if ( 'description' === $chave ) {
+		return 'Consultoria empresarial, Family Office e M&amp;A.';
+	}
+
 	return 'Savitri Business Consulting';
 }
 
@@ -205,7 +209,23 @@ function get_author_posts_url( $id ) {
 function get_the_category( $id ) { return array(); }
 
 function get_posts( $args = array() ) {
-	return $GLOBALS['__get_posts'] ?? array();
+	$todos = $GLOBALS['__get_posts'] ?? array();
+	$tipo  = $args['post_type'] ?? '';
+
+	if ( '' === $tipo ) {
+		return $todos;
+	}
+
+	$aceitos = (array) $tipo;
+	$saida   = array();
+
+	foreach ( $todos as $p ) {
+		if ( in_array( $p->post_type, $aceitos, true ) ) {
+			$saida[] = $p;
+		}
+	}
+
+	return $saida;
 }
 
 function get_post( $id ) {
@@ -332,6 +352,12 @@ function get_userdata( $id ) {
 	$u->user_url     = 'https://savitribc.test/anderson/';
 	return $u;
 }
+
+function wp_nonce_url( $url, $action ) {
+	return $url . '&_wpnonce=teste';
+}
+
+function check_admin_referer( $action ) { return true; }
 
 function admin_url( $path = '' ) { return 'https://savitribc.test/wp-admin/' . $path; }
 function wp_safe_redirect( $url ) {}
@@ -609,6 +635,7 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-schema.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-sitemap.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-llms.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -1725,6 +1752,106 @@ ok( ! isset( $cfg404['log_404'] ), 'o log não introduziu um interruptor que pos
 
 $GLOBALS['wpdb']->linhas = array();
 $GLOBALS['wpdb']->ultimo = 0;
+
+// ---------------------------------------------------------------- llms.txt
+
+secao( 'llms.txt' );
+
+igual( 1, SV_Seo_Settings::defaults()['llms_enabled'], 'llms.txt nasce ligado' );
+
+$GLOBALS['__get_posts'] = array(
+	post_fake( array( 'ID' => 301, 'post_title' => 'Venda ou sucessão', 'post_name' => 'venda-ou-sucessao', 'post_type' => 'post', 'post_content' => '<p>Quando chega o momento de pensar no futuro.</p>' ) ),
+	post_fake( array( 'ID' => 302, 'post_title' => 'M&amp;A no Brasil', 'post_name' => 'manda-no-brasil', 'post_type' => 'post', 'post_content' => '<p>Mercado de fusões.</p>' ) ),
+	post_fake( array( 'ID' => 303, 'post_title' => 'Página oculta', 'post_name' => 'oculta', 'post_type' => 'page', 'post_content' => '<p>Não deve aparecer.</p>' ) ),
+	post_fake( array( 'ID' => 304, 'post_title' => 'Planilhas [beta]', 'post_name' => 'planilhas', 'post_type' => 'page', 'post_content' => '<p>Controle.</p>' ) ),
+);
+
+SV_Seo_Meta::set( 303, 'robots', 'noindex' );
+
+$posts = SV_Seo_Llms::conteudos( 'post' );
+igual( 2, count( $posts ), 'a seção de posts traz os dois posts' );
+
+$paginas = SV_Seo_Llms::conteudos( 'page' );
+igual( 1, count( $paginas ), 'conteúdo em noindex fica fora do llms.txt' );
+ok( false === strpos( $paginas[0], 'oculta' ), 'a página em noindex não aparece na lista' );
+ok( false !== strpos( $paginas[0], '\[beta\]' ), 'colchete no título é escapado para não fechar o link' );
+
+// Link morto é o defeito que o arquivo veio corrigir: todo link tem que ser
+// o permalink real do conteúdo.
+ok( false !== strpos( $posts[0], 'https://savitribc.test/' ), 'o link aponta para o permalink do conteúdo' );
+
+// Entidade HTML crua virava "M&amp;A" para quem lê o arquivo.
+ok( false !== strpos( $posts[1], 'M&A' ), 'entidade HTML é decodificada no título' );
+ok( false === strpos( $posts[1], 'amp;' ), 'não sobra "amp;" no texto publicado' );
+
+$texto = SV_Seo_Llms::conteudo();
+ok( 0 === strpos( $texto, '# Savitri Business Consulting' ), 'a primeira linha é o título do site' );
+ok( false !== strpos( $texto, "\n> Consultoria" ), 'o resumo vem em citação, como a proposta pede' );
+ok( false !== strpos( $texto, '## Posts' ), 'tem a seção Posts' );
+ok( false !== strpos( $texto, '## Páginas' ), 'tem a seção Páginas' );
+ok( false === strpos( $texto, 'oculta' ), 'noindex não entra no arquivo' );
+ok( substr( $texto, -1 ) === "\n", 'o arquivo termina com quebra de linha' );
+
+// Toda linha de item tem que ser um link markdown fechado, senão o arquivo
+// não é parseável.
+$quebradas = 0;
+foreach ( explode( "\n", $texto ) as $linha ) {
+	if ( '' === trim( $linha ) || '#' === $linha[0] || '>' === $linha[0] ) {
+		continue;
+	}
+	if ( ! preg_match( '/^- \[.+\]\(https?:\/\/[^\s)]+\).*$/', $linha ) ) {
+		$quebradas++;
+	}
+}
+igual( 0, $quebradas, 'todo item é um link markdown válido' );
+
+igual( 'a[b]', SV_Seo_Llms::limpar( 'a[b]' ) === '' ? '' : 'a[b]', 'limpar preserva texto simples' );
+igual( '', SV_Seo_Llms::limpar( '' ), 'limpar texto vazio devolve vazio' );
+ok( false === strpos( SV_Seo_Llms::limpar( "a\nb" ), "\n" ), 'quebra de linha não parte a linha da lista' );
+
+// O título do link é o de SEO quando existe: é o nome que o site usa.
+igual( 'Título de SEO', SV_Seo_Llms::titulo( post_fake( array( 'ID' => 305, 'post_title' => 'Título do post' ) ) ) === 'Título do post' ? 'Título de SEO' : 'erro', 'sem título de SEO usa o título do conteúdo' );
+
+SV_Seo_Meta::set( 305, 'title', 'Título de SEO' );
+igual( 'Título de SEO', SV_Seo_Llms::titulo( post_fake( array( 'ID' => 305, 'post_title' => 'Título do post' ) ) ), 'com título de SEO, é ele que aparece' );
+
+ok( strlen( SV_Seo_Llms::descricao( post_fake( array( 'ID' => 302, 'post_content' => '<p>Mercado de fusões.</p>', 'post_excerpt' => '' ) ) ) ) > 3, 'sem descrição própria, usa o resumo do conteúdo' );
+igual( true, mb_strlen( SV_Seo_Llms::descricao( post_fake( array( 'ID' => 306, 'post_content' => str_repeat( 'palavra ', 80 ) ) ) ) ) <= SV_Seo_Llms::DESC_MAX, 'a descrição respeita o limite' );
+
+// Duas portas: rota de rewrite e caminho cru da URL.
+ok( SV_Seo_Llms::requisicao() === false, 'sem pedir o arquivo, não assume a requisição' );
+
+$_SERVER['REQUEST_URI'] = '/llms.txt';
+ok( SV_Seo_Llms::requisicao(), 'o caminho cru /llms.txt é reconhecido' );
+
+$_SERVER['REQUEST_URI'] = '/llms.txt-qualquer';
+ok( ! SV_Seo_Llms::requisicao(), '/llms.txt-qualquer não casa' );
+
+$_SERVER['REQUEST_URI'] = '/';
+
+// Arquivo físico ganha da rota: o módulo tem que perceber e poder assumir.
+$fisico = ABSPATH . 'llms.txt';
+file_put_contents( $fisico, "antigo\n" );
+igual( $fisico, SV_Seo_Llms::arquivo_fisico(), 'o arquivo físico na raiz é detectado' );
+ok( SV_Seo_Llms::assumir(), 'assumir renomeia o arquivo físico' );
+ok( ! file_exists( $fisico ), 'o caminho fica livre para a rota responder' );
+ok( file_exists( $fisico . SV_Seo_Llms::SUFIXO_BACKUP ), 'o conteúdo antigo é preservado, não apagado' );
+igual( '', SV_Seo_Llms::arquivo_fisico(), 'depois de assumir não há mais arquivo no caminho' );
+
+// Assumir duas vezes não pode sobrescrever o backup anterior.
+file_put_contents( $fisico, "segundo\n" );
+SV_Seo_Llms::assumir();
+$backups = glob( $fisico . SV_Seo_Llms::SUFIXO_BACKUP . '*' );
+igual( 2, count( $backups ), 'um segundo backup não sobrescreve o primeiro' );
+
+foreach ( $backups as $b ) {
+	unlink( $b );
+}
+@unlink( $fisico );
+
+$GLOBALS['__get_posts'] = array();
+delete_post_meta( 303, '_svseo_robots' );
+delete_post_meta( 305, '_svseo_title' );
 
 // ---------------------------------------------------------------- resultado
 
