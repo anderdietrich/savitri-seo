@@ -3,7 +3,7 @@
  * Plugin Name:       Savitri SEO
  * Plugin URI:        https://savitribc.com.br
  * Description:       SEO para as páginas e posts do site: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
- * Version:           0.8.0
+ * Version:           0.10.0
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Savitri Business Consulting
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SV_SEO_VERSION', '0.8.0' );
+define( 'SV_SEO_VERSION', '0.10.0' );
 define( 'SV_SEO_FILE', __FILE__ );
 define( 'SV_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SV_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -30,6 +30,9 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-llms.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-analysis.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-links.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc-painel.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -82,6 +85,8 @@ function sv_seo_init() {
 	SV_Seo_404::init();
 	SV_Seo_Llms::init();
 	SV_Seo_Analysis::init();
+	SV_Seo_Links::init();
+	SV_Seo_Gsc::init();
 	SV_Seo_Menu::init();
 	SV_Seo_Admin::init();
 }

@@ -416,8 +416,10 @@ class SV_Seo_Admin {
 		return array(
 			'visao'           => 'Visão geral',
 			'analise'         => 'Análise por página',
+			'links'           => 'Links internos',
 			'redirecionamentos' => 'Redirecionamentos',
 			'404'             => 'Endereços não encontrados',
+			'search'          => 'Search Console',
 			'config'          => 'Configurações',
 		);
 	}
@@ -486,6 +488,14 @@ class SV_Seo_Admin {
 			} else {
 				echo '<div class="sv-notice sv-notice--erro">O módulo de análise ainda não foi enviado para o servidor.</div>';
 			}
+		} elseif ( 'links' === $aba ) {
+			// Mesma guarda da aba de análise: o arquivo do módulo pode ainda
+			// não estar no servidor entre um envio e outro.
+			if ( class_exists( 'SV_Seo_Links' ) ) {
+				SV_Seo_Links::painel();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo de links internos ainda não foi enviado para o servidor.</div>';
+			}
 		} elseif ( 'redirecionamentos' === $aba ) {
 			// Guarda de propósito: se o arquivo do módulo ainda não estiver no
 			// servidor (janela entre um envio e outro), a aba avisa em vez de
@@ -500,6 +510,12 @@ class SV_Seo_Admin {
 				SV_Seo_404::render();
 			} else {
 				echo '<div class="sv-notice sv-notice--erro">O módulo de registro de 404 ainda não foi enviado para o servidor.</div>';
+			}
+		} elseif ( 'search' === $aba ) {
+			if ( class_exists( 'SV_Seo_Gsc_Painel' ) ) {
+				SV_Seo_Gsc_Painel::painel();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo do Search Console ainda não foi enviado para o servidor.</div>';
 			}
 		} else {
 			self::render_visao( $resumo );

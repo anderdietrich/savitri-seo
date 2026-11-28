@@ -1,0 +1,78 @@
+/* Search Console — só o que falta no admin.css (o resto vem de lá). */
+
+.sv-gsc-topo {
+	margin-bottom: 18px;
+}
+
+.sv-gsc-stats {
+	margin-bottom: 18px;
+}
+
+.sv-gsc-passos {
+	margin: 0 0 12px;
+	padding-left: 20px;
+	font-size: 13.5px;
+	line-height: 1.65;
+	color: #0d141a;
+}
+
+.sv-gsc-passos li {
+	margin: 0 0 10px;
+}
+
+.sv-gsc-passos code.sv-code {
+	display: inline-block;
+	margin-top: 6px;
+	padding: 6px 9px;
+	border: 1px solid #d6dfe9;
+	border-radius: 7px;
+	background: #f4f7fb;
+	font-size: 12px;
+	word-break: break-all;
+}
+
+.sv-gsc-duas {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px;
+}
+
+@media (max-width: 1100px) {
+	.sv-gsc-duas {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.sv-gsc-chave {
+	width: 190px;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: #46566a;
+	text-align: left;
+}
+
+.sv-gsc-rodape {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.sv-gsc-rodape form {
+	margin: 0;
+}
+
+/* A tabela do resultado da inspeção usa <th> na primeira coluna. */
+.sv-gsc-chave {
+	background: #fbfcfe;
+	vertical-align: top;
+}
+
+.sv-app .sv-gsc-meia .sv-table th,
+.sv-app .sv-gsc-meia .sv-table td {
+	font-size: 12.5px;
+}
+
+.sv-app .sv-inline-form {
+	margin: 0;
+}

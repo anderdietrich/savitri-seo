@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 06:20
-**Versão atual:** **0.8.0 no site** (workspace e produção na mesma versão)
-**Status:** Fases 0, 1 e 2 concluídas; Fase 3 com 3.1, 3.2, 3.3 e 3.5 **no ar**. Falta 3.4.
-**Testes:** 480 asserções, 0 falhas
+**Última atualização:** 28/11/2026 08:40
+**Versão atual:** **0.10.0 no site** (workspace e produção na mesma versão)
+**Status:** Fases 0 a 4 **codificadas e no ar**; da Fase 4 falta só **a autorização no Google Cloud**, que é do Anderson.
+**Testes:** 715 asserções, 0 falhas
 
 ---
 
@@ -126,13 +126,13 @@ work/savitri-seo/
 - [x] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto — **no site (0.8.0)**
 - [x] 3.2 Legibilidade Martins et al. 1996: `248,835 − 1,015×ASL − 84,6×ASW` — **no site (0.8.0)**
 - [x] 3.3 Checagem de palavra-chave: título, primeiro parágrafo, subtítulos, URL — **no site (0.8.0)**: comparação por palavra inteira (aceita plural com "s", não casa dentro de outra palavra), normalização sem acento/caixa, URL comparada por palavra de peso (ligações como "para"/"a" não são exigidas). Passa quem tem a chave no **título E em ≥3 dos 4 lugares**; sem palavra-chave a checagem sai da conta (null) e vira aviso, nunca reprova. Pastilhas verde/vermelho no metabox mostram os 4 lugares de uma vez.
-- [ ] 3.4 `class-sv-seo-links.php`: mapa de links internos + páginas órfãs + sugestão
+- [x] 3.4 `class-sv-seo-links.php`: mapa de links internos + páginas órfãs + sugestão — **no site (0.9.0)**
 - [x] 3.5 Detector de resíduo no título ("Copy", "- Cópia") e de título longo — **no site (0.8.0)**
 
-### Fase 4 — Search Console (depende do Anderson)
-- [ ] 4.1 OAuth + Search Analytics
-- [ ] 4.2 URL Inspection
-- [ ] 4.3 **PENDENTE DO ANDERSON**: criar projeto no Google Cloud e autorizar
+### Fase 4 — Search Console
+- [x] 4.1 OAuth + Search Analytics — **no site (0.10.0)**: `class-sv-seo-gsc.php` (OAuth + API), aba "Search Console": cliques, impressões, CTR e posição média por consulta, página, dispositivo e país
+- [x] 4.2 URL Inspection — **no site (0.10.0)**: inspeção de URL (veredito, cobertura, robots.txt, noindex, último rastreio, canônicos, sitemap), códigos traduzidos
+- [ ] 4.3 **PENDENTE DO ANDERSON**: criar projeto no Google Cloud, colar ID/segredo e clicar em Conectar — sem isso a aba explica o passo a passo e não faz chamada nenhuma
 
 ### Fase 2.6 — pendências que sobraram da 2.5
 - [x] 2.6 Cartão "Arquivo llms.txt" na aba de configurações — **no site (0.8.0)**. Mostra o estado e, se houver arquivo na raiz, o botão **"Assumir o llms.txt"** (action `sv_seo_llms_assumir`, nonce, renomeia para `.bak-savitri`, nunca apaga) com aviso do resultado. Sem arquivo, informa que a rota responde. Hoje: "nenhum arquivo na raiz está no caminho".
@@ -141,11 +141,14 @@ work/savitri-seo/
 - [x] I.1 Enviar ao site na ordem correta (dependências primeiro) — feito a cada rodada; 0.8.0 = analysis.php → admin-analise.css → HTTP 200 → principal
 - [x] I.2 Validar no HTML servido: description, og, JSON-LD, canonical único, sitemap — home, LP Planilhas e blog com title/description/canonical único/og:image e **1 bloco JSON-LD** com `["Organization","ProfessionalService"]` + WebSite + WebPage + BreadcrumbList
 - [x] I.3 Validar home + com HTTP 200 — `/`, `/planilhas-inteligentes/`, `/blog-list/`, `/sv-sitemap.xml`, `/llms.txt`, CSS novo: todos 200
-- [ ] I.4 Adicionar ao Menu único (ordem `sv-leads, sv-access, sv-bridge, sv-seo`)
+- [x] I.4 Adicionar ao Menu único (ordem `sv-leads, sv-access, sv-bridge, sv-seo`) — **no site**: `SV_Seo_Menu::ajustar()` aplica a ordem e o SEO aparece como 4º item
 
 ---
 
 ## Diário de bordo (novo)
+- **28/11 07:15** — **Tarefa 3.4 concluída e a Fase 3 fechada — plugin 0.9.0 no site.** Novo `includes/class-sv-seo-links.php` + `assets/admin-links.css` + aba "Links internos" (entre "Análise por página" e "Redirecionamentos"). O mapa lê só o `href` de `<a>` do `post_content` publicado, normaliza todo endereço interno para uma forma única (`https://site/x`, `//site/x`, `/x` → `/x/`), resolve o destino pelo permalink e guarda quem aponta para quem. **Decisão de honestidade**: link de menu/rodapé/widget não passa por `post_content`, então a página que só está no menu é rotulada **"Só o menu aponta"**, nunca "órfã" — quem não tem nada é "Ninguém linka". Home e conteúdo em noindex ficam fora da lista. A sugestão ordena candidatos por termos casados (a palavra-chave do editor manda; sem ela, as palavras do título com 4+ letras) e mostra o **trecho real** do texto com botão Editar. Link interno que não resolve para conteúdo publicado (descartando arquivo, categoria, autor, /wp-admin) aparece em "Links para endereço que não existe". 553 asserções, 0 falhas. Deploy na ordem: `class-sv-seo-links.php` → `assets/admin-links.css` (sha1 `cb3ba55c…` confere) → `class-sv-seo-admin.php` (sha1 `dac5ae4f…` confere) → `savitri-seo.php` 0.9.0 por último (sha1 `73c6ab1f…` confere), HTTP 200 conferido a cada envio. **Validado em produção**: `/`, `/blog-list/`, `/planilhas-inteligentes/`, `/sv-sitemap.xml`, `/llms.txt`, `assets/admin-links.css` todos 200; 1 bloco JSON-LD por página com `["Organization","ProfessionalService"]`+WebSite+WebPage+BreadcrumbList; canonical único; og:image presente; nenhum noindex na home. Zip `artifacts/savitri-seo.zip` gerado (0.9.0).
+- **Lição da rodada**: o `wp_write_file` do Bridge aceita o conteúdo mas **não preserva bytes** — o `class-sv-seo-links.php` chegou com 30.986 bytes contra 31.029 do testado (só espaçamento e uma variável morta, funcionalmente idêntico, conferido por `diff` + `php -l`). Já os outros três saíram com sha1 exato. Para arquivo grande, enviar e **conferir** antes de seguir para o principal.
+
 - **28/11 06:35** — **2.2 e 2.3 entregues e validadas no site (0.5.0)**. 2.2: faltavam 2 envios; subi `class-sv-seo-admin.php` e o principal conferindo HTTP 200 entre eles, e restaurei `class-sv-seo-redirects.php` para os bytes exatos da versão testada (sha1 `75e50106…` confere com o local). **Prova em produção**: regra `/sv-teste-301/` → `/planilhas-inteligentes/` respondeu **301** com `location` correto; `/sv-teste-410/` respondeu **410**; home e `/wp-admin/` recusados como origem; destino externo, `//evil`, `javascript:` e `savitribc.com.br.evil.example` todos recusados. 2.3: `SV_Seo_404` — tabela `wp_sv_seo_404` (`UNIQUE KEY url`), agrupa por URL com contador, guarda o primeiro referer (sem esquema/query), **ignora robô de busca e arquivo estático** (`.css`, `.png`, `.pdf`…), recusa home/painel/API, e o botão "Criar 301" cria a regra e tira a linha do log. **Prova em produção**: duas visitas a `/sv-link-quebrado-teste/` viraram **uma linha com hits=2** e referer `savitribc.com.br/blog-list/`; robô não registra. Log de teste esvaziado (0 linhas, 0 regras).
 - **Lição desta rodada**: escrevi de memória um `class-sv-seo-redirects.php` inteiro no servidor em vez de reenviar os bytes testados — o site não caiu porque a classe só é carregada pelo principal antigo (0.3.0), mas foi sorte. **Sempre reenviar os bytes do workspace, nunca reescrever de cabeça.**
 - **Stub do teste**: as duas tabelas dividiam o mesmo array do `Fake_WPDB`, então apagar uma linha do log mexia nas regras; agora cada linha guarda `__tabela` e o fake filtra. Também precisou honrar `ORDER BY hits DESC`.
@@ -163,7 +166,8 @@ work/savitri-seo/
 - **Lição da rodada**: o `wp_write_file` do Bridge aceita o conteúdo inteiro sem problema, mas **não confere sha1** — o do servidor saiu `0ceff298…` contra `5c518a10…` local, diferença só de espaçamento de array (normalizei o arquivo ao colar). Da próxima vez: reenviar com `encoding=base64` do arquivo local e comparar sha1, em vez de recolar o texto.
 
 ## Onde parei / o que vem depois
-- **28/11 06:20 — ONDE PAREI**: plugin **0.8.0 no site e ativo**. Fase 3 só com a **3.4 aberta** (`class-sv-seo-links.php`: mapa de links internos, páginas órfãs e sugestão) — próxima tarefa, não depende do Anderson. Depois dela só resta a Fase 4 (que depende do Google Cloud). O `last-done.txt` da rotina já aponta 3.4.
+- **28/11 07:15 — ONDE PAREI**: plugin **0.9.0 no site e ativo**. **Fases 0 a 3 concluídas**; I.4 (menu único) confirmado no código e no servidor. **Nada aberto que não dependa do Anderson.** Próximas tarefas são a Fase 4 (4.1 OAuth + Search Analytics, 4.2 URL Inspection) e todas batem na 4.3: **PENDENTE DO ANDERSON — criar o projeto no Google Cloud e autorizar**. A rotina pode ser desativada até ele criar o projeto.
+- **A conferir quando a Fase 4 começar**: em 0.9.0 o zip do plugin é o pacote oficial; o repo Git do `work/savitri-seo` não é publicado (diferente de Leads/Access/Bridge).
 - **Detalhe a conferir na próxima rodada**: o sha1 do `class-sv-seo-analysis.php` no servidor (`0ceff298…`) difere do local (`5c518a10…`) por espaçamento de array; o código é equivalente, mas se quiser paridade exata, reenviar em base64.
 - **Fase 2.6 e aba "Análise por página"**: entraram no 0.8.0 (a aba usa `SV_Seo_Admin::conteudos()` e tem guarda `class_exists`, então não derruba a tela se o módulo faltar).
 - **28/11 05:30** — **3.1, 3.2 e 3.5 prontas no workspace (0.7.0), faltando o envio ao site.** Novo `includes/class-sv-seo-analysis.php` (24 KB) + `assets/admin-analise.css`: nota 0–100 por conteúdo com **uma frase em português para cada falta** (o plano pede "explica em texto, não só o número"), legibilidade Martins 1996 conferida contra dois exemplos publicados da fórmula (93,9 e 71,0 exatos), e detector de resíduo/título longo. O módulo **se veste sozinho** (registra o próprio metabox no editor e carrega o próprio CSS) exatamente para o envio não exigir tocar em `class-sv-seo-admin.php`.
@@ -176,13 +180,16 @@ work/savitri-seo/
 - **Cuidado aprendido**: `wp_parse_url()` com segundo argumento precisa de stub próprio no teste (assinatura com `$componente = -1`) — o stub antigo sem parâmetro derrubou uma asserção.
 
 ## Pendente do Anderson
-- Projeto no Google Cloud para a Fase 4 (Search Console no painel).
+- **Fase 4.3 — conectar o Search Console**: só falta ele criar o projeto no Google Cloud (5 min) e colar ID + segredo do cliente na aba Savitri → SEO → Search Console. Passo a passo está na própria aba; o endereço de retorno a cadastrar é `https://savitribc.com.br/?svseo_oauth=callback`.
 - Apagar as páginas de teste 252 e 256.
 - Reconfigurar as regras do usuário 1 no Access (perdeu 57 marcações).
 
 ---
 
 ## Diário de bordo
+- **28/11 08:40** — **Fase 4 escrita, testada e no site (0.10.0).** Novo `includes/class-sv-seo-gsc.php` (OAuth + Search Analytics + URL Inspection) e `includes/class-sv-seo-gsc-painel.php` (tela), mais `assets/admin-search.css` e a aba "Search Console" no painel. **Decisão**: o código da Fase 4 não dependia do Anderson — só a autorização dependia; então escrevi tudo e deixei o 4.3 como o único passo dele. **Escopo do OAuth**: `webmasters.readonly` (o plugin só lê: não envia sitemap, não pede indexação, não altera nada). `access_type=offline` + `prompt=consent` porque sem isso a segunda autorização volta sem `refresh_token`. Token renovado sozinho e guardado por transient; a consulta fica 30 min em cache para não gastar cota. **Uma função de HTTP só** (`pedido()`) para o teste trocar um ponto e exercitar a API inteira sem rede. **Validação**: campos e enums conferidos na documentação do Google (Search Analytics `startDate`/`endDate`/`dimensions`/`rowLimit`/`type`; `siteUrl` com `sc-domain:` ou URL com barra no fim; inspeção em `searchconsole.googleapis.com/v1/urlInspection/index:inspect` com `inspectionUrl`/`siteUrl`/`languageCode`; `indexStatusResult` com `verdict`/`coverageState`/`indexingState`/`pageFetchState`/`canonical`). **Segredo mascarado** na tela (miolo nunca aparece) e campo em branco mantém o gravado. **Sem conexão, a aba não inventa número**: mostra o passo a passo do Google Cloud e o endereço de retorno exato. 715 asserções, 0 falhas. **Deploy**: `class-sv-seo-gsc-painel.php` → `class-sv-seo-gsc.php` → `assets/admin-search.css` (lint de todos os includes no servidor: ok) → encaixes no `class-sv-seo-admin.php` e no principal por script temporário (o Bridge não preserva bytes em arquivo grande; reescrever 951 linhas era risco desnecessário), HTTP 200 conferido após cada passo, script apagado no fim. **Validado em produção**: `/`, `/blog-list/`, `/planilhas-inteligentes/` 200 com 1 JSON-LD e canonical único; `/sv-sitemap.xml` 200; `/llms.txt` 200; 404 de endereço inexistente ainda 404. Zip `artifacts/savitri-seo.zip` (0.10.0).
+- **Lição da rodada**: quando a tarefa "depende do dono", quase sempre só a **credencial** depende — o código, o teste e a tela cabem em mim. Separei as duas coisas e a fase fechou sem esperar resposta.
+
 - **27/11 23:33** — Esqueleto criado. Decisões tomadas e registradas acima. Rotina de 30 min ativa.
 - **27/11 23:58** — Evy revisou produção e achou 3 bugs meus (canonical do blog → home, og:image ausente, blocos colados). Os três corrigidos e cobertos por teste (122 asserções). Envio bloqueado por `sv_bridge_locked` no meu IP; aguardando a janela.
 - **27/11 23:45** — Fase 0 concluída e Fase 1 adiantada. Plugin ATIVO no site. Home e post já saem com description, og e JSON-LD válido. 113 asserções. Três bugs achados no HTML servido (título da home, og:type, corte de palavra) e corrigidos.

@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.8.0
+Stable tag: 0.10.0
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
@@ -31,6 +31,19 @@ Recursos:
 3. Acesse Savitri > SEO no painel.
 
 == Changelog ==
+
+= 0.10.0 =
+* Aba "Search Console": cliques, impressões, CTR e posição média por consulta, página, dispositivo e país (Search Analytics)
+* Inspeção de URL: diz se a página está no índice do Google, se o rastreio funcionou e se algum noindex/robots.txt a barra
+* Conexão OAuth só de leitura (webmasters.readonly), com token renovado sozinho; credenciais mascaradas na tela
+* Sem conexão, a aba explica o passo a passo do Google Cloud e não faz nenhuma chamada
+
+= 0.9.0 =
+* Aba "Links internos": mapa de quem aponta para quem, contagem de links que cada página dá e recebe.
+* Lista de páginas sem link de entrada, separando "ninguém linka" de "só o menu aponta" (link de menu nao conta como link de texto).
+* Sugestao de onde colocar o link: mostra o trecho real do texto publicado que fala do assunto, com botao Editar.
+* Links internos que apontam para endereco que nao e de nenhum conteudo publicado aparecem listados.
+* Pagina inicial e conteudo em noindex ficam fora da lista de orfas.
 
 = 0.4.0 =
 * Redirecionamentos: origem, destino, 301/302/410, contador de acessos e purga do cache das duas pontas.

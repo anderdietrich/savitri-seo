@@ -1,0 +1,153 @@
+/*
+ * Savitri SEO — mapa de links internos (aba "Links internos").
+ * Arquivo próprio para poder ser enviado sozinho, sem tocar no CSS do painel.
+ */
+
+/* ---------- tabela de links ---------- */
+
+.sv-col-num {
+	width: 1%;
+	text-align: center;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.sv-table--links td { vertical-align: middle; }
+
+.sv-table--links .sv-name {
+	color: var(--sv-navy);
+	text-decoration: none;
+}
+
+.sv-table--links .sv-name:hover,
+.sv-table--links .sv-name:focus {
+	color: var(--sv-blue);
+	text-decoration: underline;
+}
+
+.sv-tag--ruim {
+	background: var(--sv-red-soft);
+	color: var(--sv-red);
+}
+
+/* ---------- aviso de link quebrado ---------- */
+
+.sv-lk-aviso {
+	margin-top: 18px;
+}
+
+.sv-lk-lista {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sv-lk-lista li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 10px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--sv-line);
+}
+
+.sv-lk-lista li:last-child { border-bottom: 0; }
+
+.sv-lk-lista code {
+	padding: 1px 6px;
+	border-radius: 5px;
+	background: #eef2f7;
+	font-size: 12.5px;
+	color: var(--sv-navy);
+	word-break: break-all;
+}
+
+.sv-lk-lista .sv-sub { margin-top: 0; }
+
+/* ---------- onde colocar o link ---------- */
+
+.sv-lk-bloco {
+	padding: 14px 0;
+	border-bottom: 1px solid var(--sv-line);
+}
+
+.sv-lk-bloco:first-child { padding-top: 2px; }
+.sv-lk-bloco:last-child { border-bottom: 0; padding-bottom: 0; }
+
+.sv-lk-alvo__nome {
+	font-size: 14px;
+	font-weight: 650;
+	color: var(--sv-navy);
+	text-decoration: none;
+}
+
+.sv-lk-alvo__nome:hover,
+.sv-lk-alvo__nome:focus {
+	color: var(--sv-blue);
+	text-decoration: underline;
+}
+
+.sv-lk-sug {
+	margin: 10px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sv-lk-sug > li {
+	margin: 0 0 10px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--sv-bg);
+}
+
+.sv-lk-sug > li:last-child { margin-bottom: 0; }
+
+.sv-lk-sug__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px;
+	font-size: 13px;
+}
+
+.sv-lk-sug__de {
+	font-size: 12px;
+	color: var(--sv-muted);
+}
+
+.sv-lk-sug__top a {
+	font-weight: 650;
+	color: var(--sv-navy);
+	text-decoration: none;
+}
+
+.sv-lk-sug__top a:hover,
+.sv-lk-sug__top a:focus {
+	color: var(--sv-blue);
+	text-decoration: underline;
+}
+
+.sv-app .sv-lk-sug__abrir {
+	margin-left: auto;
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.sv-lk-trecho {
+	margin: 6px 0 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: var(--sv-muted);
+}
+
+.sv-lk-vazio {
+	margin: 8px 0 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: var(--sv-muted);
+}
+
+.sv-lk-nota {
+	margin-top: 14px;
+}

@@ -208,6 +208,10 @@ function get_author_posts_url( $id ) {
 
 function get_the_category( $id ) { return array(); }
 
+function wp_get_nav_menus() { return $GLOBALS['__menus'] ?? array(); }
+
+function wp_get_nav_menu_items( $menu ) { return $GLOBALS['__menu_items'][ $menu->term_id ] ?? array(); }
+
 function get_posts( $args = array() ) {
 	$todos = $GLOBALS['__get_posts'] ?? array();
 	$tipo  = $args['post_type'] ?? '';
@@ -217,12 +221,21 @@ function get_posts( $args = array() ) {
 	}
 
 	$aceitos = (array) $tipo;
+	$status  = isset( $args['post_status'] ) ? (array) $args['post_status'] : array();
 	$saida   = array();
 
 	foreach ( $todos as $p ) {
-		if ( in_array( $p->post_type, $aceitos, true ) ) {
-			$saida[] = $p;
+		if ( ! in_array( $p->post_type, $aceitos, true ) ) {
+			continue;
 		}
+
+		// Só filtra por status quando o pedido pede status: os testes antigos
+		// não declaravam post_status e continuam recebendo a lista inteira.
+		if ( ! empty( $status ) && ! in_array( $p->post_status, $status, true ) ) {
+			continue;
+		}
+
+		$saida[] = $p;
 	}
 
 	return $saida;
@@ -253,7 +266,13 @@ function wp_enqueue_style( $nome, $url = '', $deps = array(), $versao = '' ) {
 	return true;
 }
 
-function add_query_arg( $args, $url = '' ) {
+function add_query_arg( $args, $url = '', $url2 = '' ) {
+	// Forma do core: (chave, valor, url).
+	if ( 3 === func_num_args() ) {
+		$args = array( $args => $url );
+		$url  = (string) $url2;
+	}
+
 	$partes = array();
 
 	foreach ( (array) $args as $k => $v ) {
@@ -309,7 +328,7 @@ function add_meta_box( $id, $titulo, $cb, $tela, $ctx, $prio ) {
 	$GLOBALS['__metaboxes'][] = array( $id, $tela );
 }
 
-function wp_nonce_field( $acao, $nome ) {
+function wp_nonce_field( $acao = -1, $nome = '_wpnonce', $ref = true, $mostrar = true ) {
 	echo '<input type="hidden" name="' . $nome . '" value="nonce-falso" />';
 }
 
@@ -360,7 +379,11 @@ function wp_nonce_url( $url, $action ) {
 function check_admin_referer( $action ) { return true; }
 
 function admin_url( $path = '' ) { return 'https://savitribc.test/wp-admin/' . $path; }
-function wp_safe_redirect( $url ) {}
+$GLOBALS['__redirect'] = '';
+
+function wp_safe_redirect( $url ) { $GLOBALS['__redirect'] = (string) $url; }
+
+function is_user_logged_in() { return true; }
 function wp_die( $msg = '', $titulo = '', $args = array() ) {}
 function flush_rewrite_rules( $hard = true ) {}
 function add_rewrite_rule( $regex, $query, $pos = 'bottom' ) {
@@ -392,6 +415,7 @@ class WP_Post {
 	public $post_author = 1;
 	public $post_date_gmt = '2026-11-20 10:00:00';
 	public $post_modified_gmt = '2026-11-25 12:00:00';
+	public $post_status = 'publish';
 }
 
 class WP_Term {}
@@ -620,6 +644,66 @@ function post_fake( $dados = array() ) {
 	return $p;
 }
 
+
+// ---------------------------------------------- stubs de transients e HTTP (Search Console)
+
+$GLOBALS['__transients'] = array();
+
+function get_transient( $chave ) {
+	return array_key_exists( $chave, $GLOBALS['__transients'] ) ? $GLOBALS['__transients'][ $chave ] : false;
+}
+
+function set_transient( $chave, $valor, $ttl = 0 ) {
+	$GLOBALS['__transients'][ $chave ] = $valor;
+	return true;
+}
+
+function delete_transient( $chave ) {
+	unset( $GLOBALS['__transients'][ $chave ] );
+	return true;
+}
+
+function wp_generate_password( $tam = 12, $especial = true, $extra = false ) {
+	$abc = 'abcdefghijklmnopqrstuvwxyz0123456789';
+	$saida = '';
+	for ( $i = 0; $i < $tam; $i++ ) {
+		$saida .= $abc[ $i % strlen( $abc ) ];
+	}
+	return $saida;
+}
+
+/** Fila de respostas de HTTP: cada pedido consome uma. */
+$GLOBALS['__http'] = array();
+
+/**
+ * Registra uma resposta para o próximo pedido HTTP.
+ *
+ * @param int    $code Código.
+ * @param string $body Corpo.
+ */
+function http_fake( $code, $body ) {
+	$GLOBALS['__http'][] = array( 'code' => $code, 'body' => $body );
+}
+
+$GLOBALS['__pedidos'] = array();
+
+function wp_remote_request( $url, $args = array() ) {
+	$GLOBALS['__pedidos'][] = array( 'url' => $url, 'args' => $args );
+
+	if ( empty( $GLOBALS['__http'] ) ) {
+		return array( 'code' => 200, 'body' => '{}' );
+	}
+
+	return array_shift( $GLOBALS['__http'] );
+}
+
+function wp_remote_retrieve_response_code( $r ) { return isset( $r['code'] ) ? (int) $r['code'] : 0; }
+function wp_remote_retrieve_body( $r ) { return isset( $r['body'] ) ? (string) $r['body'] : ''; }
+
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
+	define( 'HOUR_IN_SECONDS', 3600 );
+}
+
 // ------------------------------------------------------------------- o plugin
 
 define( 'SV_SEO_VERSION', '0.1.0' );
@@ -637,6 +721,9 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-llms.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-analysis.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-links.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc-painel.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -2147,7 +2234,687 @@ delete_post_meta( 801, '_svseo_desc' );
 delete_post_meta( 802, '_svseo_desc' );
 delete_post_meta( 804, '_svseo_desc' );
 
+// ------------------------------------------------------- links internos (3.4)
+
+secao( 'Links: endereço interno' );
+
+igual( '/sobre/', SV_Seo_Links::normalizar_href( 'https://savitribc.test/sobre/' ), 'URL absoluta do site vira caminho' );
+igual( '/sobre/', SV_Seo_Links::normalizar_href( '//savitribc.test/sobre/' ), 'protocolo relativo do site' );
+igual( '/sobre/', SV_Seo_Links::normalizar_href( '/sobre' ), 'caminho relativo ganha a barra' );
+igual( '/sobre/', SV_Seo_Links::normalizar_href( 'https://www.savitribc.test/sobre/' ), 'www do site é o mesmo site' );
+igual( '/', SV_Seo_Links::normalizar_href( 'https://savitribc.test' ), 'a raiz vira "/"' );
+igual( '/a/b/', SV_Seo_Links::normalizar_href( '/a//b///' ), 'barras repetidas somem' );
+igual( '/sobre/', SV_Seo_Links::normalizar_href( '/sobre/?utm=1#topo' ), 'consulta e âncora não entram no caminho' );
+
+igual( '', SV_Seo_Links::normalizar_href( '#secao' ), 'âncora da própria página não é link' );
+igual( '', SV_Seo_Links::normalizar_href( '' ), 'href vazio não é link' );
+igual( '', SV_Seo_Links::normalizar_href( 'mailto:contato@savitribc.com.br' ), 'e-mail não é link interno' );
+igual( '', SV_Seo_Links::normalizar_href( 'tel:+5541984929954' ), 'telefone não é link interno' );
+igual( '', SV_Seo_Links::normalizar_href( 'javascript:alert(1)' ), 'javascript: recusado' );
+igual( '', SV_Seo_Links::normalizar_href( 'data:text/html,x' ), 'data: recusado' );
+igual( '', SV_Seo_Links::normalizar_href( 'https://instagram.com/savitri' ), 'outro domínio não é link interno' );
+igual( '', SV_Seo_Links::normalizar_href( 'https://savitribc.com.br.evil.example/x' ), 'domínio que imita o do site é recusado' );
+
+secao( 'Links: leitura do HTML' );
+
+$html = '<p>Veja o <a href="/planilhas-inteligentes/">programa</a> e o '
+	. '<a class="x" href="https://savitribc.test/blog-list/">blog</a>.</p>'
+	. '<p><a href="#nota">nota</a> <a href="mailto:a@b.c">fale</a> '
+	. '<a href="https://instagram.com/savitri">insta</a> <a href="/planilhas-inteligentes/">de novo</a></p>'
+	. '<img src="/imagem.png"><a href="/home/">casa</a>';
+
+$achados = SV_Seo_Links::links_do_html( $html );
+igual( array( '/planilhas-inteligentes/', '/blog-list/', '/home/' ), $achados, 'só href interno, sem repetição, sem âncora, sem e-mail, sem <img>' );
+
+igual( array(), SV_Seo_Links::links_do_html( '' ), 'conteúdo vazio não tem link' );
+igual( array(), SV_Seo_Links::links_do_html( '<a>sem href</a>' ), 'âncora sem href não vira link' );
+
+secao( 'Links: caminho de conteúdo' );
+
+ok( SV_Seo_Links::caminho_de_conteudo( '/planilhas-inteligentes/' ), 'slug de página é conteúdo' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/' ), 'a raiz é a home, não um conteúdo' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/wp-admin/admin.php' ), 'área do sistema fica fora' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/wp-content/uploads/a.pdf' ), 'arquivo de conteúdo fica fora' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/imagem.png' ), 'arquivo estático fica fora' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/category/noticias/' ), 'arquivo de categoria fica fora' );
+ok( ! SV_Seo_Links::caminho_de_conteudo( '/author/anderdietrich-cwb/' ), 'arquivo de autor fica fora' );
+
+secao( 'Links: mapa, órfãs e sugestão' );
+
+// Cinco conteúdos: a home aponta para o post e para uma página; o post
+// aponta para a página; "sobre" só está no menu; "isolada" não é citada em
+// lugar nenhum. E um link para endereço que não existe.
+$home = post_fake(
+	array(
+		'ID'           => 901,
+		'post_title'   => 'Início',
+		'post_name'    => 'home',
+		'post_type'    => 'page',
+		'post_content' => '<p>Somos consultoria. <a href="/preparar-empresa/">Preparar a empresa</a> é o nosso método.</p>',
+	)
+);
+$post = post_fake(
+	array(
+		'ID'           => 902,
+		'post_title'   => 'Preparar a empresa para a venda',
+		'post_name'    => 'preparar-empresa',
+		'post_type'    => 'post',
+		'post_content' => '<p>A venda de uma empresa começa muito antes. <a href="/servicos/">Serviços</a> de assessoria ajudam na venda.</p><p><a href="/pagina-que-nao-existe/">quebrado</a></p>',
+	)
+);
+$servicos = post_fake(
+	array(
+		'ID'           => 903,
+		'post_title'   => 'Serviços',
+		'post_name'    => 'servicos',
+		'post_type'    => 'page',
+		'post_content' => '<p>Assessoria em venda de empresa e family office.</p>',
+	)
+);
+$sobre = post_fake(
+	array(
+		'ID'           => 904,
+		'post_title'   => 'Sobre a consultoria',
+		'post_name'    => 'sobre',
+		'post_type'    => 'page',
+		'post_content' => '<p>Quem somos.</p>',
+	)
+);
+$isolada = post_fake(
+	array(
+		'ID'           => 905,
+		'post_title'   => 'Empresa familiar na venda',
+		'post_name'    => 'empresa-familiar',
+		'post_type'    => 'page',
+		'post_content' => '<p>Texto sobre a venda de uma empresa familiar, preparada com método.</p>',
+	)
+);
+
+$GLOBALS['__get_posts'] = array( $home, $post, $servicos, $sobre, $isolada );
+$GLOBALS['__menus']       = array( (object) array( 'term_id' => 1, 'name' => 'Principal' ) );
+$GLOBALS['__menu_items']  = array(
+	1 => array(
+		(object) array( 'object_id' => 904, 'type' => 'post_type' ),
+		(object) array( 'object_id' => 901, 'type' => 'post_type' ),
+	),
+);
+update_option( 'show_on_front', 'page' );
+update_option( 'page_on_front', 901 );
+SV_Seo_Links::limpar();
+
+$mapa = SV_Seo_Links::mapa();
+
+igual( 5, count( $mapa['posts'] ), 'o mapa vê os cinco conteúdos publicados' );
+igual( array( 901 ), $mapa['entradas'][902], 'o post recebe link da home' );
+igual( array( 902 ), $mapa['entradas'][903], 'a página de serviços recebe o link do post' );
+ok( ! isset( $mapa['entradas'][904] ), 'a página do menu não recebe link no texto' );
+ok( ! isset( $mapa['entradas'][905] ), 'a página isolada não recebe link' );
+igual( array( 903 ), $mapa['saidas'][902], 'saídas do post: só a página de serviços' );
+
+igual( array( '/pagina-que-nao-existe/' => 1 ), $mapa['quebrados'], 'link para endereço inexistente é anotado' );
+
+$orfaos    = SV_Seo_Links::orfaos( $mapa );
+$ids_orfaos = array_map( function ( $o ) { return (int) $o['post']->ID; }, $orfaos );
+
+igual( array( 905, 904 ), $ids_orfaos, 'órfãs: a isolada primeiro, depois a que só está no menu' );
+igual( false, $orfaos[0]['menu'], 'a isolada não está no menu' );
+igual( true, $orfaos[1]['menu'], 'a página do menu é marcada, não chamada de órfã de verdade' );
+
+$resumo = SV_Seo_Links::resumo( $mapa );
+igual( 5, $resumo['conteudos'], 'resumo conta os conteúdos' );
+igual( 2, $resumo['orfaos'], 'resumo conta as sem link de entrada' );
+igual( 1, $resumo['orfaos_reais'], 'resumo separa a órfã de verdade' );
+igual( 1, $resumo['so_menu'], 'resumo conta a que está só no menu' );
+igual( 1, $resumo['quebrados'], 'resumo conta o link quebrado' );
+igual( 2, $resumo['links'], 'resumo soma os links internos entre conteúdos' );
+
+secao( 'Links: sugerir onde pôr o link' );
+
+$sug = SV_Seo_Links::sugestoes( $isolada, $mapa );
+ok( ! empty( $sug ), 'encontra onde falar da página isolada' );
+$de = array_map( function ( $s ) { return (int) $s['post']->ID; }, $sug );
+ok( in_array( 902, $de, true ), 'o post sobre a venda da empresa é candidato' );
+igual( false, in_array( 905, $de, true ), 'a própria página não sugere a si mesma' );
+
+$do_servico = SV_Seo_Links::sugestoes( $servicos, $mapa );
+$de_servico = array_map( function ( $s ) { return (int) $s['post']->ID; }, $do_servico );
+igual( false, in_array( 902, $de_servico, true ), 'quem já linka não é sugerido de novo' );
+
+ok( SV_Seo_Links::SUGESTOES_MAX >= 1, 'há limite de sugestões por página' );
+ok( count( $sug ) <= SV_Seo_Links::SUGESTOES_MAX, 'as sugestões respeitam o limite' );
+
+secao( 'Links: trecho e termos' );
+
+$texto = 'A venda de uma empresa começa muito antes do primeiro interessado. Preparar a empresa leva anos.';
+$t     = SV_Seo_Links::trecho( $texto, 'empresa', 20 );
+ok( false !== mb_strpos( $t, 'empresa' ), 'o trecho contém a palavra procurada' );
+ok( mb_strlen( $t, 'UTF-8' ) < mb_strlen( $texto, 'UTF-8' ), 'o trecho é menor que o texto inteiro' );
+
+$completo = SV_Seo_Links::trecho( 'Texto curto de exemplo.', 'exemplo' );
+igual( 'Texto curto de exemplo.', $completo, 'texto pequeno sai inteiro, sem reticências' );
+
+igual( '', SV_Seo_Links::trecho( '', 'x' ), 'texto vazio não produz trecho' );
+
+$termos = SV_Seo_Links::termos( $servicos );
+ok( in_array( 'servicos', $termos, true ), 'título vira termo de busca' );
+igual( false, in_array( 'de', $termos, true ), 'palavra de ligação não é termo' );
+igual( false, in_array( 'em', $termos, true ), 'palavra curta não é termo' );
+
+SV_Seo_Meta::set( 905, 'focus', 'empresa familiar' );
+$com_chave = SV_Seo_Links::termos( $isolada );
+ok( in_array( 'familiar', $com_chave, true ) && in_array( 'empresa', $com_chave, true ), 'palavra-chave definida manda nos termos' );
+delete_post_meta( 905, '_svseo_focus' );
+
+secao( 'Links: noindex e home fora das órfãs' );
+
+SV_Seo_Meta::set( 905, 'robots', 'noindex' );
+SV_Seo_Links::limpar();
+$orfaos = SV_Seo_Links::orfaos();
+$ids    = array_map( function ( $o ) { return (int) $o['post']->ID; }, $orfaos );
+igual( false, in_array( 905, $ids, true ), 'página em noindex não é cobrada' );
+igual( false, in_array( 901, $ids, true ), 'a página inicial nunca é órfã' );
+delete_post_meta( 905, '_svseo_robots' );
+
+secao( 'Links: dados incompletos não quebram a tela' );
+
+$GLOBALS['__get_posts'] = array();
+$GLOBALS['__menus']     = array();
+$GLOBALS['__menu_items'] = array();
+SV_Seo_Links::limpar();
+$vazio = SV_Seo_Links::mapa();
+igual( array(), $vazio['posts'], 'site sem conteúdo devolve mapa vazio' );
+igual( array(), SV_Seo_Links::orfaos( $vazio ), 'sem conteúdo não há órfã' );
+igual( array(), SV_Seo_Links::sugestoes( null, $vazio ), 'sem alvo não há sugestão' );
+
+$r = SV_Seo_Links::resumo( $vazio );
+igual( 0, $r['orfaos'], 'resumo vazio não inventa número' );
+
+secao( 'Links: aba do painel' );
+
+$_GET = array( 'aba' => 'links' );
+igual( 'links', SV_Seo_Admin::aba_atual(), 'aba de links internos existe' );
+
+$GLOBALS['__get_posts'] = array( $home, $post, $servicos, $sobre, $isolada );
+$GLOBALS['__menus']     = array( (object) array( 'term_id' => 1, 'name' => 'Principal' ) );
+$GLOBALS['__menu_items'] = array( 1 => array( (object) array( 'object_id' => 904, 'type' => 'post_type' ) ) );
+SV_Seo_Links::limpar();
+
+ob_start();
+SV_Seo_Admin::render();
+$aba = ob_get_clean();
+
+ok( false !== strpos( $aba, 'Links internos' ), 'a aba aparece nas abas' );
+ok( false !== strpos( $aba, 'Página por página' ), 'a aba mostra a tabela' );
+ok( false !== strpos( $aba, 'Onde colocar o link' ), 'a aba mostra as sugestões' );
+ok( false !== strpos( $aba, 'Ninguém linka' ), 'a isolada é marcada como sem link' );
+ok( false !== strpos( $aba, 'Só o menu aponta' ), 'a do menu é marcada como só menu' );
+ok( false !== strpos( $aba, '/pagina-que-nao-existe/' ), 'o link quebrado é mostrado' );
+ok( false !== strpos( $aba, 'Empresa familiar na venda' ), 'a órfã aparece pelo nome' );
+ok( false === strpos( $aba, 'Aviso: erro' ), 'a aba desenha sem erro' );
+
+$_GET = array();
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Links::assets( 'edit.php' );
+igual( 0, count( $GLOBALS['__styles'] ), 'fora da tela do plugin, o módulo não carrega CSS' );
+SV_Seo_Links::assets( 'savitri_page_sv-seo' );
+igual( 1, count( $GLOBALS['__styles'] ), 'na tela do plugin o módulo carrega o próprio CSS' );
+ok( false !== strpos( $GLOBALS['__styles'][0][1], 'assets/admin-links.css' ), 'CSS próprio do módulo de links' );
+
+$GLOBALS['__get_posts'] = array();
+$GLOBALS['__menus']     = array();
+$GLOBALS['__menu_items'] = array();
+delete_option( 'show_on_front' );
+delete_option( 'page_on_front' );
+SV_Seo_Links::limpar();
+
+secao( 'Search Console: propriedade' );
+
+igual( 'https://savitribc.com.br/', SV_Seo_Gsc::normalizar_propriedade( 'savitribc.com.br' ), 'domínio puro vira propriedade de prefixo' );
+igual( 'https://savitribc.com.br/', SV_Seo_Gsc::normalizar_propriedade( 'https://savitribc.com.br/' ), 'URL com barra fica igual' );
+igual( 'https://savitribc.com.br/blog-list/', SV_Seo_Gsc::normalizar_propriedade( 'https://savitribc.com.br/blog-list' ), 'subcaminho ganha barra no fim' );
+igual( 'http://savitribc.com.br/blog/', SV_Seo_Gsc::normalizar_propriedade( ' http://SavitriBC.com.br/blog ' ), 'esquema digitado é preservado (a propriedade casa exata), host e espaços normalizados' );
+igual( 'https://savitribc.com.br/blog/', SV_Seo_Gsc::normalizar_propriedade( 'SavitriBC.com.br/blog' ), 'sem esquema assume https' );
+igual( 'sc-domain:savitribc.com.br', SV_Seo_Gsc::normalizar_propriedade( 'sc-domain:savitribc.com.br' ), 'sc-domain fica como está' );
+igual( 'sc-domain:savitribc.com.br', SV_Seo_Gsc::normalizar_propriedade( 'SC-Domain: HTTPS://savitribc.com.br/' ), 'sc-domain é normalizado' );
+igual( '', SV_Seo_Gsc::normalizar_propriedade( '   ' ), 'vazio continua vazio' );
+igual( '', SV_Seo_Gsc::normalizar_propriedade( 'https://' ), 'só esquema não vira propriedade' );
+igual( '', SV_Seo_Gsc::normalizar_propriedade( 'sc-domain:' ), 'sc-domain vazio é recusado' );
+
+secao( 'Search Console: segredo mascarado' );
+
+igual( '', SV_Seo_Gsc::mascarar( '' ), 'vazio não mostra nada' );
+igual( '••••', SV_Seo_Gsc::mascarar( 'abcd' ), 'segredo curto é só bolinhas' );
+igual( 'ABCD••••••••wxyz', SV_Seo_Gsc::mascarar( 'ABCD1234efgh5678wxyz' ), 'segredo longo mostra 4 e 4' );
+ok( false === strpos( SV_Seo_Gsc::mascarar( 'ABCD1234efgh5678wxyz' ), '1234efgh' ), 'o miolo do segredo nunca aparece' );
+
+secao( 'Search Console: sanitização' );
+
+$atual = array(
+	'client_id'     => 'id-velho',
+	'client_secret' => 'segredo-velho',
+	'refresh_token' => 'token-velho',
+	'property'      => 'https://savitribc.com.br/',
+);
+
+$novo = SV_Seo_Gsc::sanitize(
+	array( 'client_id' => 'id-velho', 'client_secret' => '', 'refresh_token' => '', 'property' => 'savitribc.com.br' ),
+	$atual
+);
+igual( 'segredo-velho', $novo['client_secret'], 'segredo em branco mantém o gravado' );
+igual( 'token-velho', $novo['refresh_token'], 'token em branco mantém o gravado' );
+
+$novo = SV_Seo_Gsc::sanitize(
+	array( 'client_id' => 'id-velho', 'client_secret' => 'GOCSPX-novo', 'property' => 'savitribc.com.br' ),
+	$atual
+);
+igual( 'GOCSPX-novo', $novo['client_secret'], 'segredo novo é gravado' );
+igual( '', $novo['refresh_token'], 'trocar o segredo derruba o token antigo' );
+
+$novo = SV_Seo_Gsc::sanitize(
+	array( 'client_id' => 'id-velho', 'client_secret' => '••••••••', 'property' => '' ),
+	$atual
+);
+igual( 'segredo-velho', $novo['client_secret'], 'o valor mascarado da tela não é gravado como segredo' );
+igual( '', $novo['property'], 'propriedade vazia é aceita (e a aba pede de novo)' );
+
+igual( $atual, SV_Seo_Gsc::sanitize( 'nao-e-array', $atual ), 'entrada inválida devolve a configuração atual' );
+
+secao( 'Search Console: conexão' );
+
+ok( ! SV_Seo_Gsc::conectado( array( 'client_id' => 'x', 'client_secret' => 'y', 'refresh_token' => '' ) ), 'sem token não está conectado' );
+ok( SV_Seo_Gsc::conectado( array( 'client_id' => 'x', 'client_secret' => 'y', 'refresh_token' => 'z' ) ), 'com os três está conectado' );
+
+secao( 'Search Console: leitura do token' );
+
+$lido = SV_Seo_Gsc::ler_token( '{"access_token":"ya29.abc","expires_in":3599,"refresh_token":"1//refresh","token_type":"Bearer"}' );
+igual( 'ya29.abc', $lido['access'], 'access_token é lido' );
+igual( '1//refresh', $lido['refresh'], 'refresh_token é lido' );
+igual( 3599, $lido['expira'], 'expires_in é lido' );
+igual( '', $lido['erro'], 'resposta boa não tem erro' );
+
+$lido = SV_Seo_Gsc::ler_token( '{"error":"invalid_grant","error_description":"Token has been expired or revoked."}' );
+igual( 'Token has been expired or revoked.', $lido['erro'], 'erro do Google é trazido em texto' );
+
+$lido = SV_Seo_Gsc::ler_token( '<html>erro</html>' );
+ok( '' !== $lido['erro'], 'resposta que não é JSON dá erro em vez de token vazio' );
+
+$lido = SV_Seo_Gsc::ler_token( '{"token_type":"Bearer"}' );
+ok( '' !== $lido['erro'], 'sem access_token é erro, não sucesso silencioso' );
+
+secao( 'Search Console: período' );
+
+$p = SV_Seo_Gsc::periodo( 28 );
+ok( (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $p['inicio'] ), 'início no formato AAAA-MM-DD' );
+ok( (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $p['fim'] ), 'fim no formato AAAA-MM-DD' );
+ok( $p['inicio'] < $p['fim'], 'início antes do fim' );
+igual( 28, (int) ( ( strtotime( $p['fim'] ) - strtotime( $p['inicio'] ) ) / 86400 ), 'a janela tem os dias pedidos' );
+ok( strtotime( $p['fim'] ) <= strtotime( 'today' ) - 86400, 'fim é ontem no máximo (o Google fecha os dados com atraso)' );
+
+secao( 'Search Console: corpo da consulta' );
+
+$c = SV_Seo_Gsc::corpo_consulta( '2026-11-01', '2026-11-28', array( 'query' ), 25 );
+igual( '2026-11-01', $c['startDate'], 'startDate' );
+igual( '2026-11-28', $c['endDate'], 'endDate' );
+igual( array( 'query' ), $c['dimensions'], 'dimensions' );
+igual( 25, $c['rowLimit'], 'rowLimit' );
+igual( 'web', $c['type'], 'type web' );
+
+$c = SV_Seo_Gsc::corpo_consulta( '2026-11-01', '2026-11-28', array( 'query', 'page', 'inventada' ), 999999 );
+igual( array( 'query', 'page' ), $c['dimensions'], 'dimensão desconhecida é descartada' );
+igual( 25000, $c['rowLimit'], 'rowLimit é limitado ao máximo documentado' );
+
+$c = SV_Seo_Gsc::corpo_consulta( '2026-11-01', '2026-11-28', array(), 0 );
+igual( array( 'query' ), $c['dimensions'], 'sem dimensão cai em query' );
+igual( 1, $c['rowLimit'], 'rowLimit mínimo é 1' );
+
+secao( 'Search Console: leitura do Search Analytics' );
+
+$linhas = SV_Seo_Gsc::ler_consulta(
+	'{"rows":[
+		{"keys":["venda de empresa"],"clicks":12,"impressions":300,"ctr":0.04,"position":6.4},
+		{"keys":["m&a"],"clicks":3,"impressions":40,"ctr":0.075,"position":9.25}
+	]}'
+);
+igual( 2, count( $linhas ), 'duas linhas lidas' );
+igual( 'venda de empresa', $linhas[0]['chave'], 'chave da primeira linha' );
+igual( 12, $linhas[0]['cliques'], 'cliques' );
+igual( 300, $linhas[0]['impressoes'], 'impressões' );
+igual( 0.04, $linhas[0]['ctr'], 'ctr' );
+igual( 6.4, $linhas[0]['posicao'], 'posição arredondada' );
+igual( 9.3, $linhas[1]['posicao'], 'posição com uma casa' );
+
+igual( array(), SV_Seo_Gsc::ler_consulta( '{}' ), 'sem rows é lista vazia, não erro' );
+igual( array(), SV_Seo_Gsc::ler_consulta( 'nao-json' ), 'resposta inválida é lista vazia' );
+igual( array(), SV_Seo_Gsc::ler_consulta( '{"rows":[]}' ), 'rows vazio é lista vazia' );
+
+secao( 'Search Console: totais' );
+
+$t = SV_Seo_Gsc::totais(
+	array(
+		array( 'cliques' => 10, 'impressoes' => 100, 'posicao' => 5.0 ),
+		array( 'cliques' => 10, 'impressoes' => 300, 'posicao' => 9.0 ),
+	)
+);
+igual( 20, $t['cliques'], 'cliques somados' );
+igual( 400, $t['impressoes'], 'impressões somadas' );
+igual( 0.05, $t['ctr'], 'CTR é cliques ÷ impressões' );
+igual( 7.0, $t['posicao'], 'posição é a média' );
+
+$t = SV_Seo_Gsc::totais( array() );
+igual( 0, $t['impressoes'], 'sem dados: impressões zero' );
+igual( 0.0, $t['ctr'], 'sem dados: CTR zero (nunca divisão por zero)' );
+igual( 0.0, $t['posicao'], 'sem dados: posição zero' );
+
+secao( 'Search Console: propriedades' );
+
+$sites = SV_Seo_Gsc::ler_sites(
+	'{"siteEntry":[{"siteUrl":"https://savitribc.com.br/","permissionLevel":"siteOwner"},{"siteUrl":"sc-domain:savitribc.com.br","permissionLevel":"siteFullUser"}]}'
+);
+igual( 2, count( $sites ), 'duas propriedades' );
+igual( 'https://savitribc.com.br/', $sites[0]['url'], 'URL da propriedade' );
+igual( 'siteOwner', $sites[0]['nivel'], 'nível de permissão' );
+igual( array(), SV_Seo_Gsc::ler_sites( '{}' ), 'sem siteEntry é lista vazia' );
+igual( array(), SV_Seo_Gsc::ler_sites( '{"siteEntry":[{"permissionLevel":"siteOwner"}]}' ), 'entrada sem siteUrl é descartada' );
+
+secao( 'Search Console: inspeção de URL' );
+
+$ins = SV_Seo_Gsc::ler_inspecao(
+	'{"inspectionResult":{
+		"inspectionResultLink":"https://search.google.com/search-console/inspect?x=1",
+		"indexStatusResult":{
+			"verdict":"PASS",
+			"coverageState":"Submitted and indexed",
+			"robotsTxtState":"ALLOWED",
+			"indexingState":"INDEXING_ALLOWED",
+			"lastCrawlTime":"2026-11-25T10:31:22Z",
+			"pageFetchState":"SUCCESSFUL",
+			"googleCanonical":"https://savitribc.com.br/",
+			"userCanonical":"https://savitribc.com.br/",
+			"sitemap":["https://savitribc.com.br/sv-sitemap.xml"],
+			"referringUrls":["https://savitribc.com.br/blog-list/"]
+		}
+	}}'
+);
+igual( false, $ins['vazio'], 'inspeção com dados' );
+igual( 'PASS', $ins['veredito'], 'veredito' );
+igual( 'INDEXING_ALLOWED', $ins['indexacao'], 'indexação' );
+igual( 'ALLOWED', $ins['robots'], 'robots' );
+igual( 'SUCCESSFUL', $ins['busca'], 'busca' );
+igual( 'https://savitribc.com.br/', $ins['canonico_google'], 'canônico do Google' );
+igual( array( 'https://savitribc.com.br/sv-sitemap.xml' ), $ins['sitemaps'], 'sitemaps' );
+igual( 1, count( $ins['referencias'] ), 'referências' );
+ok( false !== strpos( $ins['link'], 'search.google.com' ), 'link para o Search Console' );
+
+$ins = SV_Seo_Gsc::ler_inspecao( '{"inspectionResult":{}}' );
+ok( ! empty( $ins['vazio'] ), 'sem indexStatusResult é marcado como vazio (não quebra a tela)' );
+
+igual( 'No índice do Google', SV_Seo_Gsc::rotulo( 'veredito', 'PASS' ), 'veredito PASS em português' );
+igual( 'Excluída do índice', SV_Seo_Gsc::rotulo( 'veredito', 'NEUTRAL' ), 'veredito NEUTRAL em português' );
+igual( 'Bloqueada por noindex no HTML', SV_Seo_Gsc::rotulo( 'indexacao', 'BLOCKED_BY_META_TAG' ), 'noindex em português' );
+igual( 'Robots bloqueia', SV_Seo_Gsc::rotulo( 'robots', 'DISALLOWED' ), 'robots em português' );
+igual( 'CÓDIGO_NOVO', SV_Seo_Gsc::rotulo( 'veredito', 'CÓDIGO_NOVO' ), 'código desconhecido aparece cru, nunca some' );
+igual( '—', SV_Seo_Gsc::rotulo( 'veredito', '' ), 'vazio vira traço' );
+
+igual( 'ok', SV_Seo_Gsc::tom( 'PASS' ), 'PASS é verde' );
+igual( 'erro', SV_Seo_Gsc::tom( 'FAIL' ), 'FAIL é vermelho' );
+igual( 'pendente', SV_Seo_Gsc::tom( 'NEUTRAL' ), 'NEUTRAL é amarelo' );
+
+secao( 'Search Console: chamadas de API' );
+
+delete_option( 'sv_seo_gsc' );
+$GLOBALS['__http']   = array();
+$GLOBALS['__pedidos'] = array();
+
+$r = SV_Seo_Gsc::consultar( array( 'query' ) );
+ok( ! $r['ok'], 'sem propriedade a consulta não é feita' );
+igual( 0, count( $GLOBALS['__pedidos'] ), 'sem propriedade, nenhum pedido sai' );
+
+// Conectado, com token em cache: a consulta vai direto.
+update_option(
+	'sv_seo_gsc',
+	array(
+		'client_id'     => 'id.apps.googleusercontent.com',
+		'client_secret' => 'segredo',
+		'refresh_token' => 'refresh',
+		'property'      => 'https://savitribc.com.br/',
+	)
+);
+$GLOBALS['__transients'] = array();
+set_transient( SV_Seo_Gsc::TRANSIENT_TOKEN, 'ya29.teste', 3000 );
+
+$GLOBALS['__http'] = array();
+http_fake( 200, '{"rows":[{"keys":["savitri"],"clicks":5,"impressions":50,"ctr":0.1,"position":3.0}]}' );
+$GLOBALS['__pedidos'] = array();
+
+$r = SV_Seo_Gsc::consultar( array( 'query' ) );
+ok( $r['ok'], 'consulta com token em cache funciona' );
+igual( 1, count( $r['linhas'] ), 'uma linha lida da API' );
+igual( 1, count( $GLOBALS['__pedidos'] ), 'um pedido HTTP só (token do cache)' );
+
+$pedido = $GLOBALS['__pedidos'][0];
+ok( false !== strpos( $pedido['url'], '/sites/' . rawurlencode( 'https://savitribc.com.br/' ) . '/searchAnalytics/query' ), 'endereço do Search Analytics com a propriedade codificada' );
+igual( 'Bearer ya29.teste', $pedido['args']['headers']['Authorization'], 'token no cabeçalho Authorization' );
+igual( 'POST', $pedido['args']['method'], 'método POST' );
+$corpo = json_decode( $pedido['args']['body'], true );
+igual( array( 'query' ), $corpo['dimensions'], 'o corpo leva a dimensão pedida' );
+ok( isset( $corpo['startDate'], $corpo['endDate'] ), 'o corpo leva o período' );
+
+// Erro 403: mensagem explicada, sem quebrar.
+$GLOBALS['__http'] = array();
+http_fake( 403, '{"error":{"code":403,"message":"User does not have sufficient permission for site"}}' );
+$r = SV_Seo_Gsc::consultar( array( 'query' ) );
+ok( ! $r['ok'], '403 vira falha' );
+ok( false !== strpos( $r['erro'], 'não tem acesso' ), '403 explica a permissão' );
+ok( false !== strpos( $r['erro'], 'sufficient permission' ), 'o detalhe do Google é preservado' );
+
+// Renovação do token: sem cache, um pedido de token e depois o da consulta.
+$GLOBALS['__transients'] = array();
+$GLOBALS['__http']       = array();
+http_fake( 200, '{"access_token":"ya29.novo","expires_in":3599,"token_type":"Bearer"}' );
+http_fake( 200, '{"rows":[]}' );
+$GLOBALS['__pedidos'] = array();
+
+$r = SV_Seo_Gsc::consultar( array( 'query' ) );
+ok( $r['ok'], 'consulta renova o token sozinha' );
+igual( 2, count( $GLOBALS['__pedidos'] ), 'dois pedidos: token e consulta' );
+ok( false !== strpos( $GLOBALS['__pedidos'][0]['url'], 'oauth2.googleapis.com/token' ), 'o primeiro pedido é o do token' );
+igual( 'refresh_token', $GLOBALS['__pedidos'][0]['args']['body']['grant_type'], 'o token é renovado com refresh_token' );
+igual( 'ya29.novo', get_transient( SV_Seo_Gsc::TRANSIENT_TOKEN ), 'o token novo fica em cache' );
+
+// API de inspeção.
+$GLOBALS['__transients'] = array();
+set_transient( SV_Seo_Gsc::TRANSIENT_TOKEN, 'ya29.teste', 3000 );
+$GLOBALS['__http'] = array();
+http_fake( 200, '{"inspectionResult":{"indexStatusResult":{"verdict":"PASS","indexingState":"INDEXING_ALLOWED"}}}' );
+$GLOBALS['__pedidos'] = array();
+
+$r = SV_Seo_Gsc::inspecionar( 'https://savitribc.com.br/' );
+ok( $r['ok'], 'inspeção responde' );
+igual( 'PASS', $r['dados']['veredito'], 'veredito lido da inspeção' );
+igual( 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', $GLOBALS['__pedidos'][0]['url'], 'endereço documentado da inspeção' );
+$corpo = json_decode( $GLOBALS['__pedidos'][0]['args']['body'], true );
+igual( 'https://savitribc.com.br/', $corpo['inspectionUrl'], 'inspectionUrl no corpo' );
+igual( 'https://savitribc.com.br/', $corpo['siteUrl'], 'siteUrl no corpo' );
+igual( 'pt-BR', $corpo['languageCode'], 'mensagens pedidas em português' );
+ok( ! isset( $corpo['language_code'] ), 'nome do campo é o documentado (camelCase)' );
+
+secao( 'Search Console: OAuth' );
+
+$cfg = SV_Seo_Gsc::get();
+$url = SV_Seo_Gsc::url_autorizacao( $cfg, 'estado123' );
+ok( false !== strpos( $url, 'https://accounts.google.com/o/oauth2/v2/auth?' ), 'endereço de consentimento do Google' );
+ok( false !== strpos( $url, 'response_type=code' ), 'response_type=code' );
+ok( false !== strpos( $url, 'access_type=offline' ), 'access_type=offline (para receber refresh_token)' );
+ok( false !== strpos( $url, 'state=estado123' ), 'state vai e volta' );
+ok( false !== strpos( $url, 'webmasters.readonly' ), 'escopo só de leitura' );
+ok( false === strpos( $url, 'webmasters%2Fv3' ), 'não pede escopo de escrita' );
+
+$ret = SV_Seo_Gsc::url_retorno();
+ok( false !== strpos( $ret, 'svseo_oauth=callback' ), 'endereço de retorno identificável' );
+
+$estado = SV_Seo_Gsc::criar_estado();
+ok( strlen( $estado ) > 10, 'state tem tamanho razoável' );
+ok( SV_Seo_Gsc::estado_valido( $estado ), 'state que voltou é aceito' );
+ok( ! SV_Seo_Gsc::estado_valido( $estado ), 'o mesmo state não vale duas vezes' );
+ok( ! SV_Seo_Gsc::estado_valido( 'outro' ), 'state desconhecido é recusado' );
+
+secao( 'Search Console: aba no painel' );
+
+$_GET = array();
+igual( 'search', SV_Seo_Gsc::ABA, 'chave da aba' );
+$_GET = array( 'aba' => 'search' );
+igual( 'search', SV_Seo_Admin::aba_atual(), 'a aba do Search Console existe' );
+ok( isset( SV_Seo_Admin::abas()['search'] ), 'a aba aparece na lista' );
+
+$_GET = array();
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Gsc::assets( 'edit.php' );
+igual( 0, count( $GLOBALS['__styles'] ), 'fora da tela do plugin, nenhum CSS' );
+SV_Seo_Gsc::assets( 'savitri_page_sv-seo' );
+igual( 0, count( $GLOBALS['__styles'] ), 'na tela mas fora da aba, nenhum CSS' );
+$_GET = array( 'aba' => 'search' );
+SV_Seo_Gsc::assets( 'savitri_page_sv-seo' );
+igual( 1, count( $GLOBALS['__styles'] ), 'na aba certa, o CSS do módulo carrega' );
+ok( false !== strpos( $GLOBALS['__styles'][0][1], 'assets/admin-search.css' ), 'CSS próprio do Search Console' );
+$_GET = array();
+
+secao( 'Search Console: tela desconectada' );
+
+delete_option( 'sv_seo_gsc' );
+$GLOBALS['__transients'] = array();
+
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+
+ok( false !== strpos( $html, 'Falta autorizar a leitura no Google' ), 'sem conexão a tela explica o que falta' );
+ok( false !== strpos( $html, 'console.cloud.google.com' ), 'aponta para o Google Cloud' );
+ok( false !== strpos( $html, 'redirecionamento' ) || false !== strpos( $html, 'URIs de redirecionamento' ), 'explica o endereço de retorno' );
+ok( false !== strpos( $html, 'svseo_oauth=callback' ), 'mostra o endereço de retorno exato' );
+ok( false !== strpos( $html, 'ID do cliente' ), 'tem o campo do ID' );
+ok( false !== strpos( $html, 'Segredo do cliente' ), 'tem o campo do segredo' );
+ok( false === strpos( $html, 'Cliques' ), 'sem conexão não inventa números' );
+
+// Com credenciais salvas mas sem token: aparece o botão Conectar.
+update_option(
+	'sv_seo_gsc',
+	array(
+		'client_id'     => 'id.apps.googleusercontent.com',
+		'client_secret' => 'segredo-aqui',
+		'refresh_token' => '',
+		'property'      => 'https://savitribc.com.br/',
+	)
+);
+
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+
+ok( false !== strpos( $html, 'Conectar ao Google' ), 'com ID e segredo aparece o botão Conectar' );
+ok( false !== strpos( $html, 'accounts.google.com' ), 'o botão leva ao consentimento do Google' );
+ok( false === strpos( $html, 'segredo-aqui' ), 'o segredo não aparece em texto na tela' );
+ok( false !== strpos( $html, 'segr' ), 'o segredo aparece mascarado' );
+
+secao( 'Search Console: tela conectada' );
+
+update_option(
+	'sv_seo_gsc',
+	array(
+		'client_id'     => 'id.apps.googleusercontent.com',
+		'client_secret' => 'segredo',
+		'refresh_token' => 'refresh',
+		'property'      => 'https://savitribc.com.br/',
+	)
+);
+
+$GLOBALS['__transients'] = array();
+set_transient( SV_Seo_Gsc::TRANSIENT_TOKEN, 'ya29.teste', 3000 );
+set_transient(
+	SV_Seo_Gsc::TRANSIENT_DADOS,
+	array(
+		'query'   => array( array( 'chave' => 'venda de empresa', 'cliques' => 12, 'impressoes' => 300, 'ctr' => 0.04, 'posicao' => 6.4 ) ),
+		'page'    => array( array( 'chave' => 'https://savitribc.com.br/planilhas-inteligentes/', 'cliques' => 7, 'impressoes' => 90, 'ctr' => 0.07, 'posicao' => 4.2 ) ),
+		'device'  => array(
+			array( 'chave' => 'MOBILE', 'cliques' => 9, 'impressoes' => 200, 'ctr' => 0.045, 'posicao' => 6.0 ),
+			array( 'chave' => 'DESKTOP', 'cliques' => 3, 'impressoes' => 100, 'ctr' => 0.03, 'posicao' => 7.0 ),
+		),
+		'country' => array( array( 'chave' => 'bra', 'cliques' => 12, 'impressoes' => 300, 'ctr' => 0.04, 'posicao' => 6.4 ) ),
+	),
+	1800
+);
+
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+
+ok( false !== strpos( $html, 'O que o Google mostra do site' ), 'conectado mostra o cartão de dados' );
+ok( false !== strpos( $html, 'venda de empresa' ), 'mostra a consulta' );
+ok( false !== strpos( $html, '/planilhas-inteligentes/' ), 'mostra a página' );
+ok( false !== strpos( $html, 'Celular' ), 'traduz o dispositivo' );
+ok( false !== strpos( $html, 'Brasil' ), 'traduz o país' );
+ok( false !== strpos( $html, 'Posição média' ), 'mostra a posição média' );
+ok( false !== strpos( $html, 'Está no índice do Google?' ), 'mostra a inspeção de URL' );
+ok( false !== strpos( $html, 'Desconectar' ), 'mostra o botão de desconectar' );
+ok( false === strpos( $html, 'Falta autorizar' ), 'conectado não pede autorização de novo' );
+
+igual( 'Celular', SV_Seo_Gsc_Painel::rotulo_chave( array( 'chave' => 'MOBILE' ), 'device' ), 'MOBILE é Celular' );
+igual( 'Computador', SV_Seo_Gsc_Painel::rotulo_chave( array( 'chave' => 'DESKTOP' ), 'device' ), 'DESKTOP é Computador' );
+igual( 'Brasil', SV_Seo_Gsc_Painel::pais( 'bra' ), 'bra é Brasil' );
+igual( 'XYZ', SV_Seo_Gsc_Painel::pais( 'xyz' ), 'país desconhecido fica em código' );
+igual( '28/11', SV_Seo_Gsc_Painel::data_br( '2026-11-28' ), 'data em dia/mês' );
+igual( '25/11/2026 10:31', SV_Seo_Gsc_Painel::data_hora( '2026-11-25T10:31:22Z' ), 'data e hora do rastreio' );
+
+secao( 'Search Console: resultado de inspeção na tela' );
+
+$GLOBALS['__transients'][ SV_Seo_Gsc_Painel::INSPECAO ] = array(
+	'ok'    => true,
+	'erro'  => '',
+	'url'   => 'https://savitribc.com.br/planilhas-inteligentes/',
+	'dados' => array(
+		'vazio'           => false,
+		'veredito'        => 'PASS',
+		'cobertura'       => 'Enviada e indexada',
+		'robots'          => 'ALLOWED',
+		'indexacao'       => 'INDEXING_ALLOWED',
+		'ultimo_rastreio' => '2026-11-25T10:31:22Z',
+		'busca'           => 'SUCCESSFUL',
+		'canonico_google' => 'https://savitribc.com.br/planilhas-inteligentes/',
+		'canonico_site'   => 'https://savitribc.com.br/planilhas-inteligentes/',
+		'sitemaps'        => array( 'https://savitribc.com.br/sv-sitemap.xml' ),
+		'referencias'     => array(),
+		'link'            => 'https://search.google.com/search-console/inspect?x=1',
+	),
+);
+
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+
+ok( false !== strpos( $html, 'Resultado da inspeção' ), 'mostra o resultado da inspeção' );
+ok( false !== strpos( $html, 'No índice do Google' ), 'mostra o veredito' );
+ok( false !== strpos( $html, 'Indexação permitida' ), 'mostra a indexação' );
+ok( false !== strpos( $html, '25/11/2026 10:31' ), 'mostra o último rastreio' );
+ok( false !== strpos( $html, 'sv-tag--ok' ), 'o veredito PASS usa a pastilha verde' );
+
+$GLOBALS['__transients'][ SV_Seo_Gsc_Painel::INSPECAO ]['dados']['veredito'] = 'FAIL';
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+ok( false !== strpos( $html, 'sv-tag--erro' ), 'veredito FAIL usa a pastilha vermelha' );
+
+$GLOBALS['__transients'][ SV_Seo_Gsc_Painel::INSPECAO ] = array( 'ok' => false, 'erro' => 'A conta autorizada não tem acesso a esta propriedade do Search Console (403).', 'url' => 'https://outro.site/x/', 'dados' => array() );
+ob_start();
+SV_Seo_Gsc_Painel::painel();
+$html = ob_get_clean();
+ok( false !== strpos( $html, 'Inspeção não concluída' ), 'falha da inspeção aparece na tela' );
+ok( false !== strpos( $html, 'não tem acesso' ), 'a falha mostra o motivo' );
+
+delete_transient( SV_Seo_Gsc_Painel::INSPECAO );
+
 // ---------------------------------------------------------------- resultado
+
 
 echo "\n" . str_repeat( '-', 48 ) . "\n";
 echo "PASS: {$GLOBALS['__pass']}   FAIL: {$GLOBALS['__fail']}\n";
