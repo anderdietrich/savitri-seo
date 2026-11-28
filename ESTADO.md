@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 07:40
-**Versão atual:** 0.6.0 no workspace **e no site**
+**Última atualização:** 28/11/2026 05:30
+**Versão atual:** 0.7.0 no workspace; **0.6.0 no site** (o 0.7.0 ainda não foi enviado)
 **Status:** Fases 0 e 1 concluídas; **Fase 2 fechada** (2.1 a 2.5 no ar e validadas em produção).
-**Testes:** 373 asserções, 0 falhas
+**Testes:** 459 asserções, 0 falhas
 
 ---
 
@@ -123,11 +123,11 @@ work/savitri-seo/
 - [x] 2.5 llms.txt do plugin (corrigido, sem links mortos) + desligar o do Elementor — **no site e validado**
 
 ### Fase 3 — Análise de conteúdo
-- [ ] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto
-- [ ] 3.2 Legibilidade Martins et al. 1996: `248,835 − 1,015×ASL − 84,6×ASW`
+- [x] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto — **feito, testado, NÃO subido**
+- [x] 3.2 Legibilidade Martins et al. 1996: `248,835 − 1,015×ASL − 84,6×ASW` — **feito, testado, NÃO subido**
 - [ ] 3.3 Checagem de palavra-chave: título, primeiro parágrafo, subtítulos, URL
 - [ ] 3.4 `class-sv-seo-links.php`: mapa de links internos + páginas órfãs + sugestão
-- [ ] 3.5 Detector de resíduo no título ("Copy", "- Cópia") e de título longo
+- [x] 3.5 Detector de resíduo no título ("Copy", "- Cópia") e de título longo — **feito, testado, NÃO subido**
 
 ### Fase 4 — Search Console (depende do Anderson)
 - [ ] 4.1 OAuth + Search Analytics
@@ -160,6 +160,10 @@ work/savitri-seo/
 - **Lição da rodada**: antes de culpar "o plugin X" (Elementor), conferir os headers — arquivo físico não tem `x-powered-by`/`x-litespeed-cache`, rota tem. Foi o que separou o diagnóstico certo do errado.
 
 ## Onde parei / o que vem depois
+- **28/11 05:30** — **3.1, 3.2 e 3.5 prontas no workspace (0.7.0), faltando o envio ao site.** Novo `includes/class-sv-seo-analysis.php` (24 KB) + `assets/admin-analise.css`: nota 0–100 por conteúdo com **uma frase em português para cada falta** (o plano pede "explica em texto, não só o número"), legibilidade Martins 1996 conferida contra dois exemplos publicados da fórmula (93,9 e 71,0 exatos), e detector de resíduo/título longo. O módulo **se veste sozinho** (registra o próprio metabox no editor e carrega o próprio CSS) exatamente para o envio não exigir tocar em `class-sv-seo-admin.php`.
+- **Por que não subiu**: 459 testes passam no workspace, mas não tenho a chave do Bridge nesta sessão e não vou reescrever arquivo grande de memória no servidor. Ordem de envio pronta: (1) `includes/class-sv-seo-analysis.php`, (2) `assets/admin-analise.css`, (3) conferir HTTP 200, (4) `savitri-seo.php` 0.7.0 por último (só ele muda: 2 linhas de require/init).
+- **A aba "Análise por página"** no painel ficou fora do 0.7.0 de propósito: exigiria subir `class-sv-seo-admin.php`. Ela entra junto do 2.6, que já obriga esse envio.
+- **Pesos da nota**: título 3, descrição 3, leitura 2, tamanho 1, resíduo 1 (10 = 100 pontos). Texto com menos de 60 palavras não mede leitura nem é punido — sai da conta em vez de reprovar página curta. Descrição entre 50 e 160 não tira nota.
 - **28/11 07:40** — **Fase 2 fechada** (2.1–2.5 no ar e validadas). Plugin na **0.6.0**.
 - Próximo: **Fase 3, tarefa 3.1** (`class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto) — a base já existe em `SV_Seo_Admin::avaliar()`, a 3.1 é extrair/turbinar para o painel e para o metabox. Depois 3.2 (Martins 1996), 3.3 (palavra-chave), 3.4 (links internos), 3.5 (resíduo/título longo).
 - **2.6 aberta** (botão "Assumir o llms.txt" no painel): código pronto e testado, só não subido. Não bloqueia nada hoje.
