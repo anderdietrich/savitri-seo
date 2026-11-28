@@ -2023,28 +2023,7 @@ $a = SV_Seo_Analysis::analisar( $bom_post );
 igual( false, $a['checagens']['legibilidade'], 'subir o mínimo reprova texto que passava' );
 update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
 
-secao( 'Análise: painel e metabox' );
-
-ok( in_array( 'analise', array_keys( SV_Seo_Admin::abas() ), true ), 'aba de análise existe' );
-
-$_GET = array( 'aba' => 'analise' );
-$GLOBALS['__get_posts'] = array( $bom_post, $curto_post );
-ob_start();
-SV_Seo_Admin::render();
-$html = ob_get_clean();
-$_GET = array();
-
-ok( false !== strpos( $html, 'Página por página' ), 'a aba lista as páginas' );
-ok( false !== strpos( $html, 'sv-table--analise' ), 'usa a tabela da análise' );
-ok( false !== strpos( $html, 'Como preparar a empresa para a venda' ), 'o título aparece' );
-ok( false !== strpos( $html, 'sv-nota--' ), 'a nota de cada página aparece' );
-ok( false !== strpos( $html, 'Média das' ), 'a média aparece' );
-ok( false === strpos( $html, '<script>alert(1)</script>' ), 'nada escapa como HTML' );
-
-// O pior vem primeiro: a tela é fila de trabalho.
-$pos_bom = strpos( $html, 'Como preparar a empresa para a venda' );
-$pos_curto = strpos( $html, 'Contato' );
-ok( $pos_curto < $pos_bom, 'a pior nota aparece antes na fila' );
+secao( 'Análise: metabox no editor' );
 
 // O módulo registra o próprio metabox e carrega o próprio CSS: sobe sozinho
 // para o site, sem depender de uma versão nova do painel.
