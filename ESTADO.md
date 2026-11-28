@@ -6,7 +6,7 @@ Plano completo em `artifacts/plano-plugin-seo.pdf`.
 **Última atualização:** 27/11/2026 23:45
 **Versão atual:** 0.1.0 (instalada e ATIVA no site)
 **Status:** Fase 0 concluída. Fase 1 em andamento.
-**Testes:** 122 asserções, 0 falhas
+**Testes:** 124 asserções, 0 falhas
 
 ---
 
@@ -96,7 +96,9 @@ work/savitri-seo/
 - **GRAVE — canonical do blog apontava para a home.** `/blog-list/` e `/blog-list/page/2/` saíam com canonical `https://savitribc.com.br/`, porque a página de posts não é `is_singular()` e caía no fallback da home. Risco real de desindexar o blog inteiro. Corrigido com `is_home() && ! is_front_page()` + preservação da paginação.
 - `og:image` ausente em 100% do site: `imagem_social()` caía em `$org['logo']` vazio. Agora o último recurso é `get_site_icon_url(512)` (mesma imagem que o schema já usa).
 - Descrição colando blocos sem separador ("finanças e M&A Prepara-se para o futuro"): `wp_strip_all_tags` sem espaço. Agora fecha de bloco (`</p>`, `</h1>`, `<br>`, `</li>`…) vira espaço antes do strip.
-- **PENDENTE DE ENVIO**: o upload falhou com `sv_bridge_locked` — meu IP estourou o limite de 5 falhas/10 min. O bloqueio NÃO se renova enquanto travado; expira 10 min após a última falha. Reenviar e validar.
+- **ENVIADO E VALIDADO no site (28/11 02:58)**: canonical do blog e da pág. 2 corretos, `og:image` presente em todas as URLs, descrição separando blocos.
+- **Lição sobre o bloqueio**: `sv_bridge_locked` expira 10 min após a ÚLTIMA falha e não se renova enquanto travado. Acabei de quebrar a própria regra ao sequer considerar que o contador conta também as chamadas do conector MCP — ele e o curl saem pelo mesmo IP.
+- **Falso alarme registrado**: a Evy relatou "blocos colados" e eu confirmei vendo o HTML renderizado; na verdade o texto tinha o espaço (`&amp;A Prepara-se`). O que estava colado de fato era só o caso do `resumo()`, que passava por `wp_strip_all_tags` antes do `limpar_texto`. Olhar o HTML renderizado engana: medir pelos bytes da função é o que vale.
 
 **Bugs encontrados e corrigidos no site real:**
 - Título da home virava "Home | Site" — pior que o padrão. Agora a home só usa título próprio se houver um salvo.

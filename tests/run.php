@@ -455,6 +455,24 @@ $p3 = post_fake(
 );
 igual( 'Texto com marcação & entidades.', SV_Seo_Head::resumo( $p3 ), 'resumo limpa HTML e entidades' );
 
+// Caminho real da home: parágrafo seguido de título, sem separador.
+$p4 = post_fake(
+	array(
+		'ID'           => 24,
+		'post_excerpt' => '',
+		'post_content' => '<p>Boutique de gestão, finanças e M&amp;A</p><h1>Prepara-se para o futuro.</h1><p>Há mais de 16 anos.</p>',
+	)
+);
+igual(
+	'Boutique de gestão, finanças e M&A Prepara-se para o futuro. Há mais de 16 anos.',
+	SV_Seo_Head::resumo( $p4 ),
+	'resumo() separa blocos do post_content (caso da home)'
+);
+
+// Excerto com marcação também não pode colar.
+$p5 = post_fake( array( 'ID' => 25, 'post_excerpt' => '<p>Um</p><p>Dois</p>' ) );
+igual( 'Um Dois', SV_Seo_Head::resumo( $p5 ), 'excerto com blocos também separa' );
+
 secao( 'Descrição: corte sem quebrar palavra' );
 
 $longo = post_fake( array( 'ID' => 23, 'post_content' => str_repeat( 'palavra ', 100 ) ) );

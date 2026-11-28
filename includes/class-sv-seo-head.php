@@ -467,9 +467,10 @@ class SV_Seo_Head {
 			return self::limitar( self::limpar_texto( $post->post_excerpt ) );
 		}
 
-		$texto = (string) $post->post_content;
-		$texto = strip_shortcodes( $texto );
-		$texto = wp_strip_all_tags( $texto );
+		// limpar_texto() já tira as tags — e precisa ver os blocos ANTES de
+		// tirá-las para virá-los em espaço. Passar wp_strip_all_tags aqui
+		// antes colava "M&A" de um parágrafo no título seguinte.
+		$texto = strip_shortcodes( (string) $post->post_content );
 
 		return self::limitar( self::limpar_texto( $texto ) );
 	}
