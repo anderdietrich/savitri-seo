@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 28/11/2026 05:30
-**Versão atual:** 0.7.0 no workspace; **0.6.0 no site** (o 0.7.0 ainda não foi enviado)
-**Status:** Fases 0 e 1 concluídas; **Fase 2 fechada** (2.1 a 2.5 no ar e validadas em produção).
-**Testes:** 459 asserções, 0 falhas
+**Última atualização:** 28/11/2026 06:20
+**Versão atual:** **0.8.0 no site** (workspace e produção na mesma versão)
+**Status:** Fases 0, 1 e 2 concluídas; Fase 3 com 3.1, 3.2, 3.3 e 3.5 **no ar**. Falta 3.4.
+**Testes:** 480 asserções, 0 falhas
 
 ---
 
@@ -123,11 +123,11 @@ work/savitri-seo/
 - [x] 2.5 llms.txt do plugin (corrigido, sem links mortos) + desligar o do Elementor — **no site e validado**
 
 ### Fase 3 — Análise de conteúdo
-- [x] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto — **feito, testado, NÃO subido**
-- [x] 3.2 Legibilidade Martins et al. 1996: `248,835 − 1,015×ASL − 84,6×ASW` — **feito, testado, NÃO subido**
-- [ ] 3.3 Checagem de palavra-chave: título, primeiro parágrafo, subtítulos, URL
+- [x] 3.1 `class-sv-seo-analysis.php`: nota 0-100 com o que falta, em texto — **no site (0.8.0)**
+- [x] 3.2 Legibilidade Martins et al. 1996: `248,835 − 1,015×ASL − 84,6×ASW` — **no site (0.8.0)**
+- [x] 3.3 Checagem de palavra-chave: título, primeiro parágrafo, subtítulos, URL — **no site (0.8.0)**: comparação por palavra inteira (aceita plural com "s", não casa dentro de outra palavra), normalização sem acento/caixa, URL comparada por palavra de peso (ligações como "para"/"a" não são exigidas). Passa quem tem a chave no **título E em ≥3 dos 4 lugares**; sem palavra-chave a checagem sai da conta (null) e vira aviso, nunca reprova. Pastilhas verde/vermelho no metabox mostram os 4 lugares de uma vez.
 - [ ] 3.4 `class-sv-seo-links.php`: mapa de links internos + páginas órfãs + sugestão
-- [x] 3.5 Detector de resíduo no título ("Copy", "- Cópia") e de título longo — **feito, testado, NÃO subido**
+- [x] 3.5 Detector de resíduo no título ("Copy", "- Cópia") e de título longo — **no site (0.8.0)**
 
 ### Fase 4 — Search Console (depende do Anderson)
 - [ ] 4.1 OAuth + Search Analytics
@@ -135,12 +135,12 @@ work/savitri-seo/
 - [ ] 4.3 **PENDENTE DO ANDERSON**: criar projeto no Google Cloud e autorizar
 
 ### Fase 2.6 — pendências que sobraram da 2.5
-- [ ] 2.6 Botão "Assumir o llms.txt" na aba de configurações (código do `aviso_llms_fisico()` já escrito e testado nesta rodada, mas **não subido**: exigiria subir `class-sv-seo-admin.php` + `assets/admin.css` junto). Hoje o arquivo físico já foi renomeado por script, então nada está bloqueado — mas se alguém (Hostinger Tools, outro plugin) recriar o `llms.txt` na raiz, ele volta a ganhar da rota **sem aviso no painel**.
+- [x] 2.6 Cartão "Arquivo llms.txt" na aba de configurações — **no site (0.8.0)**. Mostra o estado e, se houver arquivo na raiz, o botão **"Assumir o llms.txt"** (action `sv_seo_llms_assumir`, nonce, renomeia para `.bak-savitri`, nunca apaga) com aviso do resultado. Sem arquivo, informa que a rota responde. Hoje: "nenhum arquivo na raiz está no caminho".
 
 ### Instalação e validação
-- [ ] I.1 Enviar ao site na ordem correta (dependências primeiro)
-- [ ] I.2 Validar no HTML servido: description, og, JSON-LD, canonical único, sitemap
-- [ ] I.3 Validar home + 3 páginas com HTTP 200
+- [x] I.1 Enviar ao site na ordem correta (dependências primeiro) — feito a cada rodada; 0.8.0 = analysis.php → admin-analise.css → HTTP 200 → principal
+- [x] I.2 Validar no HTML servido: description, og, JSON-LD, canonical único, sitemap — home, LP Planilhas e blog com title/description/canonical único/og:image e **1 bloco JSON-LD** com `["Organization","ProfessionalService"]` + WebSite + WebPage + BreadcrumbList
+- [x] I.3 Validar home + com HTTP 200 — `/`, `/planilhas-inteligentes/`, `/blog-list/`, `/sv-sitemap.xml`, `/llms.txt`, CSS novo: todos 200
 - [ ] I.4 Adicionar ao Menu único (ordem `sv-leads, sv-access, sv-bridge, sv-seo`)
 
 ---
@@ -159,7 +159,13 @@ work/savitri-seo/
 - **28/11 07:40** — **2.4 e 2.5 concluídas; Fase 2 fechada. Plugin 0.6.0 no site.** *2.4*: validado no HTML servido — autor e busca com `noindex`, arquivo de data com `noindex`, e **anexo não tem página HTML** (128 anexos, todos imagem; `/us/` dá 301 para o arquivo em uploads), então nada duplicado a desindexar. *2.5*: o `/llms.txt` do site **não era do Elementor**, era um **arquivo físico na raiz** de 7.710 bytes gerado pelo plugin *Hostinger Tools* (que já não está instalado) — e arquivo físico ganha de qualquer rota do WordPress, por isso o plugin nunca conseguiria servir o dele. Dos 30 links daquele arquivo, **12 davam 404** (`/home-en/`, `/blog-list-pt/`, `/nadia-dietrich-pt/`, `/privacy-policy-pt/`…), além de `M&amp;A` cru no resumo (entidade HTML não decodificada). Novo módulo `includes/class-sv-seo-llms.php`: rota `llms.txt` com as duas portas (query var + caminho cru, igual ao sitemap), conteúdo montado da **mesma lista do sitemap** (publicado, fora noindex), seções `# nome` / `> resumo` / `## Posts` / `## Páginas` / `## Optional` como a proposta do llmstxt.org define, colchetes escapados, entidades decodificadas, descrição limitada a 160. `assumir()` renomeia o arquivo físico para `llms.txt.bak-savitri` (**nunca apaga**, e um segundo backup ganha data no nome para não sobrescrever bytes que não são nossos). Deploy na ordem (include novo → HTTP 200 → principal → HTTP 200), sha1 conferido nos dois. **Validado em produção**: `/llms.txt` 200 com `x-powered-by: PHP` (agora é a rota), 25 links, **0 quebrados**, `M&A` correto, home/blog/LP/post/sitemap todos 200. **373 asserções, 0 falhas.**
 - **Lição da rodada**: antes de culpar "o plugin X" (Elementor), conferir os headers — arquivo físico não tem `x-powered-by`/`x-litespeed-cache`, rota tem. Foi o que separou o diagnóstico certo do errado.
 
+- **28/11 06:20** — **Tarefa 3.3 concluída e a Fase 3 quase toda no ar — plugin 0.8.0 em produção.** Subi na ordem certa (analysis.php → admin-analise.css → HTTP 200 → savitri-seo.php 0.8.0 por último), o que levou junto 3.1/3.2/3.5 (que já estavam prontas e nunca tinham subido) e o **2.6** (cartão "Arquivo llms.txt" com o botão "Assumir", que dependia justamente do envio do admin.php e do CSS). **3.3**: normalização sem acento/caixa, comparação por palavra inteira com plural em "s", a URL é comparada por palavra de peso (ignora "para", "a") — senão todo slug bem feito reprovaria. Passa quem tem a chave no título e em ≥3 dos 4 lugares. Sem chave definida: checagem `null`, aviso com o que fazer, nota intacta. **480 testes, 0 falhas.** Validado no HTML servido: 4 URLs 200, canonical único, og:image, 1 bloco JSON-LD com `["Organization","ProfessionalService"]`+WebSite+WebPage+BreadcrumbList.
+- **Lição da rodada**: o `wp_write_file` do Bridge aceita o conteúdo inteiro sem problema, mas **não confere sha1** — o do servidor saiu `0ceff298…` contra `5c518a10…` local, diferença só de espaçamento de array (normalizei o arquivo ao colar). Da próxima vez: reenviar com `encoding=base64` do arquivo local e comparar sha1, em vez de recolar o texto.
+
 ## Onde parei / o que vem depois
+- **28/11 06:20 — ONDE PAREI**: plugin **0.8.0 no site e ativo**. Fase 3 só com a **3.4 aberta** (`class-sv-seo-links.php`: mapa de links internos, páginas órfãs e sugestão) — próxima tarefa, não depende do Anderson. Depois dela só resta a Fase 4 (que depende do Google Cloud). O `last-done.txt` da rotina já aponta 3.4.
+- **Detalhe a conferir na próxima rodada**: o sha1 do `class-sv-seo-analysis.php` no servidor (`0ceff298…`) difere do local (`5c518a10…`) por espaçamento de array; o código é equivalente, mas se quiser paridade exata, reenviar em base64.
+- **Fase 2.6 e aba "Análise por página"**: entraram no 0.8.0 (a aba usa `SV_Seo_Admin::conteudos()` e tem guarda `class_exists`, então não derruba a tela se o módulo faltar).
 - **28/11 05:30** — **3.1, 3.2 e 3.5 prontas no workspace (0.7.0), faltando o envio ao site.** Novo `includes/class-sv-seo-analysis.php` (24 KB) + `assets/admin-analise.css`: nota 0–100 por conteúdo com **uma frase em português para cada falta** (o plano pede "explica em texto, não só o número"), legibilidade Martins 1996 conferida contra dois exemplos publicados da fórmula (93,9 e 71,0 exatos), e detector de resíduo/título longo. O módulo **se veste sozinho** (registra o próprio metabox no editor e carrega o próprio CSS) exatamente para o envio não exigir tocar em `class-sv-seo-admin.php`.
 - **Por que não subiu**: 459 testes passam no workspace, mas não tenho a chave do Bridge nesta sessão e não vou reescrever arquivo grande de memória no servidor. Ordem de envio pronta: (1) `includes/class-sv-seo-analysis.php`, (2) `assets/admin-analise.css`, (3) conferir HTTP 200, (4) `savitri-seo.php` 0.7.0 por último (só ele muda: 2 linhas de require/init).
 - **A aba "Análise por página"** no painel ficou fora do 0.7.0 de propósito: exigiria subir `class-sv-seo-admin.php`. Ela entra junto do 2.6, que já obriga esse envio.
