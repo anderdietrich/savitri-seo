@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.4.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.

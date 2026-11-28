@@ -207,6 +207,75 @@ class SV_Seo_Meta {
 		echo '<input type="url" id="sv-seo-canonical" name="sv_seo_canonical" class="widefat" value="' . esc_attr( $canonical ) . '" placeholder="' . esc_attr( get_permalink( $post ) ) . '" />';
 		echo '<span class="sv-seo-mb__hint">' . esc_html__( 'Deixe vazio. Só preencha se este conteúdo tiver uma versão principal em outro endereço.', 'savitri-seo' ) . '</span></p>';
 
+		self::render_analise( $post );
+
+		echo '</div>';
+	}
+
+	/**
+	 * Nota do conteúdo, com o que falta escrito em português.
+	 *
+	 * Fica no fim do metabox, depois dos campos: é o resumo do que os campos
+	 * acima precisam ter. Sem a nota, o Anderson só descobre o problema
+	 * quando a página não aparece no Google.
+	 *
+	 * @param WP_Post $post Post em edição.
+	 * @return void
+	 */
+	public static function render_analise( $post ) {
+		if ( ! class_exists( 'SV_Seo_Analysis' ) ) {
+			return;
+		}
+
+		$analise = SV_Seo_Analysis::analisar( $post );
+		$nota    = (int) $analise['nota'];
+		$faixa   = SV_Seo_Analysis::faixa( $nota );
+
+		echo '<div class="sv-seo-nota sv-seo-nota--' . esc_attr( $faixa ) . '">';
+
+		echo '<div class="sv-seo-nota__head">';
+		echo '<span class="sv-seo-nota__num">' . esc_html( (string) $nota ) . '<small>/100</small></span>';
+		echo '<div class="sv-seo-nota__text">';
+		echo '<strong>' . esc_html( SV_Seo_Analysis::titulo_nota( $nota ) ) . '</strong>';
+
+		$leitura = $analise['legibilidade'];
+
+		if ( $leitura['palavras'] >= SV_Seo_Analysis::PALAVRAS_LEGIBILIDADE ) {
+			echo '<span class="sv-seo-nota__sub">';
+			printf(
+				/* translators: 1: índice, 2: faixa da leitura, 3: palavras por frase */
+				esc_html__( 'Leitura %1$s (%2$s), %3$s palavras por frase.', 'savitri-seo' ),
+				esc_html( SV_Seo_Analysis::numero( $leitura['indice'] ) ),
+				esc_html( SV_Seo_Analysis::rotulo_leitura( $leitura['faixa'] ) ),
+				esc_html( SV_Seo_Analysis::numero( $leitura['asl'] ) )
+			);
+			echo '</span>';
+		} else {
+			echo '<span class="sv-seo-nota__sub">' . esc_html__( 'Texto curto: a leitura não é medida com segurança.', 'savitri-seo' ) . '</span>';
+		}
+
+		echo '</div></div>';
+
+		if ( ! empty( $analise['faltas'] ) ) {
+			echo '<ul class="sv-seo-nota__list">';
+
+			foreach ( $analise['faltas'] as $falta ) {
+				echo '<li>' . esc_html( $falta ) . '</li>';
+			}
+
+			echo '</ul>';
+		}
+
+		if ( ! empty( $analise['avisos'] ) ) {
+			echo '<ul class="sv-seo-nota__list sv-seo-nota__list--aviso">';
+
+			foreach ( $analise['avisos'] as $aviso ) {
+				echo '<li>' . esc_html( $aviso ) . '</li>';
+			}
+
+			echo '</ul>';
+		}
+
 		echo '</div>';
 	}
 

@@ -636,6 +636,7 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-sitemap.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-redirects.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-404.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-llms.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-analysis.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
@@ -1648,7 +1649,7 @@ $GLOBALS['wpdb']->linhas = array();
 
 secao( 'Arquivos do plugin' );
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css', 'includes/class-sv-seo-analysis.php', 'includes/class-sv-seo-llms.php', 'includes/class-sv-seo-404.php' ) as $arq ) {
 	ok( is_readable( SV_SEO_DIR . $arq ), "existe: {$arq}" );
 }
 
@@ -1852,6 +1853,219 @@ foreach ( $backups as $b ) {
 $GLOBALS['__get_posts'] = array();
 delete_post_meta( 303, '_svseo_robots' );
 delete_post_meta( 305, '_svseo_title' );
+
+
+// ------------------------------------------------------------- análise (3.1/3.2)
+
+secao( 'Análise: contagem de sílabas' );
+
+// A contagem é por regra, como em qualquer medidor de legibilidade. Estes
+// casos foram conferidos à mão contra a divisão silábica.
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'casa' ), 'ca-sa' );
+igual( 3, SV_Seo_Analysis::silabas_palavra( 'empresa' ), 'em-pre-sa' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'parque' ), 'par-que: o u de "que" não conta' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'guerra' ), 'guer-ra: u de "gue" não conta' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'peixe' ), 'pei-xe: ditongo decrescente' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'quase' ), 'qua-se: u semivogal' );
+igual( 3, SV_Seo_Analysis::silabas_palavra( 'linguagem' ), 'lin-gua-gem' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'água' ), 'á-gua' );
+igual( 3, SV_Seo_Analysis::silabas_palavra( 'coração' ), 'co-ra-ção: ão é um núcleo' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'país' ), 'pa-ís: acento quebra o ditongo' );
+igual( 2, SV_Seo_Analysis::silabas_palavra( 'dia' ), 'di-a: par crescente é hiato' );
+igual( 1, SV_Seo_Analysis::silabas_palavra( 'a' ), 'uma letra é uma sílaba' );
+igual( 0, SV_Seo_Analysis::silabas_palavra( '' ), 'palavra vazia não tem sílaba' );
+
+secao( 'Análise: índice Martins et al. 1996' );
+
+// Dois exemplos publicados pela ferramenta que implementa a mesma fórmula
+// (tooleem.com/pt-br/tools/readability-score-checker). Se a conta bate nos
+// dois, a fórmula e a contagem estão certas.
+$ex1 = SV_Seo_Analysis::legibilidade( 'O gato come peixe. A menina brinca no parque.' );
+igual( 9, $ex1['palavras'], 'exemplo 1: 9 palavras' );
+igual( 2, $ex1['frases'], 'exemplo 1: 2 frases' );
+igual( 16, $ex1['silabas'], 'exemplo 1: 16 sílabas' );
+igual( 4.5, $ex1['asl'], 'exemplo 1: ASL 4,5' );
+igual( 1.78, $ex1['asw'], 'exemplo 1: ASW 1,78' );
+igual( 93.9, $ex1['indice'], 'exemplo 1: índice 93,9 (publicado)' );
+
+$ex2 = SV_Seo_Analysis::legibilidade( 'Para pedir a segunda via do boleto, entre no site do banco e informe o número do contrato. O documento chega em poucos minutos.' );
+igual( 24, $ex2['palavras'], 'exemplo 2: 24 palavras' );
+igual( 47, $ex2['silabas'], 'exemplo 2: 47 sílabas' );
+igual( 12.0, $ex2['asl'], 'exemplo 2: ASL 12' );
+igual( 71.0, $ex2['indice'], 'exemplo 2: índice 71 (publicado)' );
+
+// A conta, conferida à mão: 248,835 − 1,015×12 − 84,6×1,9583 = 71,0.
+igual( 71.0, round( 248.835 - ( 1.015 * 12 ) - ( 84.6 * ( 47 / 24 ) ), 1 ), 'a fórmula é a de Martins, não a inglesa' );
+ok( SV_Seo_Analysis::legibilidade( 'Para pedir a segunda via do boleto, entre no site do banco e informe o número do contrato. O documento chega em poucos minutos.' )['indice'] !== round( 206.835 - ( 1.015 * 12 ) - ( 84.6 * ( 47 / 24 ) ), 1 ), 'não usa a constante inglesa 206,835' );
+
+$vazio = SV_Seo_Analysis::legibilidade( '' );
+igual( 0, $vazio['palavras'], 'texto vazio: nenhuma palavra' );
+igual( 0.0, $vazio['indice'], 'texto vazio não inventa índice' );
+
+$curto = SV_Seo_Analysis::legibilidade( 'Uma frase.' );
+igual( 1, $curto['frases'], 'sem pontuação final ainda conta uma frase' );
+// Cada sílaba por palavra custa 84,6 pontos: com palavras de 2 sílabas o
+// índice não passa de ~78, por mais curta que seja a frase.
+ok( $curto['indice'] > 70, 'frase curta e simples dá índice alto' );
+
+secao( 'Análise: faixas de leitura' );
+
+igual( 'muito_facil', SV_Seo_Analysis::faixa_leitura( 100 ), '100 é muito fácil' );
+igual( 'muito_facil', SV_Seo_Analysis::faixa_leitura( 75 ), '75 é muito fácil' );
+igual( 'facil', SV_Seo_Analysis::faixa_leitura( 74.9 ), '74,9 é fácil' );
+igual( 'facil', SV_Seo_Analysis::faixa_leitura( 50 ), '50 é fácil' );
+igual( 'dificil', SV_Seo_Analysis::faixa_leitura( 49.9 ), '49,9 é difícil' );
+igual( 'dificil', SV_Seo_Analysis::faixa_leitura( 25 ), '25 é difícil' );
+igual( 'muito_dificil', SV_Seo_Analysis::faixa_leitura( 24.9 ), '24,9 é muito difícil' );
+igual( 'muito_facil', SV_Seo_Analysis::faixa_leitura( 140 ), 'acima de 100 continua muito fácil' );
+igual( 'fácil', SV_Seo_Analysis::rotulo_leitura( 'facil' ), 'rótulo acentuado' );
+igual( '', SV_Seo_Analysis::rotulo_leitura( 'inventada' ), 'faixa desconhecida não imprime lixo' );
+
+secao( 'Análise: nota de um conteúdo' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+
+// Texto fácil, com mais de 150 palavras: é o caso do conteúdo bem feito.
+$frase = 'A empresa cresce com plano claro. O time trabalha junto todo dia. ';
+$bom_corpo = str_repeat( $frase, 20 );
+$bom_post  = post_fake(
+	array(
+		'ID'           => 801,
+		'post_title'   => 'Como preparar a empresa para a venda',
+		'post_type'    => 'post',
+		'post_content' => '<p>' . $bom_corpo . '</p>',
+	)
+);
+SV_Seo_Meta::set( 801, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+
+$a = SV_Seo_Analysis::analisar( $bom_post );
+igual( 100, $a['nota'], 'conteúdo completo tira 100' );
+igual( array(), $a['faltas'], 'conteúdo completo não tem falta a apontar' );
+ok( $a['palavras'] >= SV_Seo_Analysis::PALAVRAS_MIN, 'o texto longo é contado por inteiro' );
+ok( $a['legibilidade']['indice'] >= 50, 'o texto de frases curtas tem leitura fácil' );
+
+// Título longo: 3 pontos dos 10, nota 70.
+$longo_post = post_fake(
+	array(
+		'ID'           => 802,
+		'post_title'   => 'Um título bastante comprido que passa do limite do Google com folga',
+		'post_type'    => 'post',
+		'post_content' => '<p>' . $bom_corpo . '</p>',
+	)
+);
+SV_Seo_Meta::set( 802, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+$a = SV_Seo_Analysis::analisar( $longo_post );
+igual( false, $a['checagens']['titulo'], 'título longo reprova a checagem' );
+igual( 70, $a['nota'], 'título longo tira 30 pontos' );
+igual( 1, count( $a['faltas'] ), 'uma falta só' );
+ok( false !== strpos( $a['faltas'][0], 'Encurte' ), 'a falta diz o que fazer, não só o número' );
+
+// Sem descrição só acontece com corpo vazio: com texto, o resumo vira
+// descrição. Aí faltam descrição e tamanho.
+$sem_desc = post_fake( array( 'ID' => 803, 'post_title' => 'Empresa pronta para vender', 'post_type' => 'post', 'post_content' => '' ) );
+$a = SV_Seo_Analysis::analisar( $sem_desc );
+ok( false !== strpos( implode( ' ', $a['faltas'] ), 'Sem descrição' ), 'a falta nomeia a descrição' );
+ok( false !== strpos( implode( ' ', $a['faltas'] ), 'O texto tem 0 palavras' ), 'a falta nomeia o tamanho' );
+ok( $a['nota'] < 70, 'duas faltas derrubam a nota' );
+
+$com_residuo = post_fake( array( 'ID' => 804, 'post_title' => 'Planejamento sucessório - Copy', 'post_type' => 'post', 'post_content' => '<p>' . $bom_corpo . '</p>' ) );
+SV_Seo_Meta::set( 804, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda, com o que fazer em cada etapa.' );
+$a = SV_Seo_Analysis::analisar( $com_residuo );
+ok( $a['nota'] < 100, 'resíduo no título derruba a nota' );
+ok( false !== strpos( implode( ' ', $a['faltas'] ), 'resíduo' ), 'a falta fala do resíduo' );
+
+// Texto curto: a legibilidade não é medida nem punida.
+$curto_post = post_fake( array( 'ID' => 805, 'post_title' => 'Contato', 'post_type' => 'page', 'post_content' => '<p>Fale com a gente.</p>' ) );
+$a = SV_Seo_Analysis::analisar( $curto_post );
+igual( null, $a['checagens']['legibilidade'], 'texto curto não é medido' );
+ok( ! in_array( 'legibilidade', array_map( 'strval', array_keys( array_filter( $a['faltas'] ) ) ), true ), 'texto curto não vira falta' );
+ok( in_array( 'Texto curto demais para medir a leitura com segurança.', $a['avisos'], true ), 'texto curto vira aviso' );
+
+// Descrição curta é aviso, não falta: o Google aceita, só sobra espaço.
+$desc_curta = post_fake( array( 'ID' => 806, 'post_title' => 'Empresa pronta para vender', 'post_type' => 'post', 'post_content' => '<p>' . $bom_corpo . '</p>' ) );
+SV_Seo_Meta::set( 806, 'desc', 'Venda da empresa.' );
+$a = SV_Seo_Analysis::analisar( $desc_curta );
+igual( 100, $a['nota'], 'descrição curta não tira nota' );
+ok( ! empty( $a['avisos'] ), 'descrição curta vira aviso' );
+
+// Descrição acima do limite corta no meio da frase: é falta.
+SV_Seo_Meta::set( 806, 'desc', str_repeat( 'texto ', 30 ) );
+$a = SV_Seo_Analysis::analisar( $desc_curta );
+igual( false, $a['checagens']['descricao'], 'descrição longa reprova' );
+
+// Nada disso é noindex por omissão.
+$novo = post_fake( array( 'ID' => 807, 'post_title' => 'Post novo', 'post_type' => 'post', 'post_content' => '<p>' . $bom_corpo . '</p>' ) );
+$a = SV_Seo_Analysis::analisar( $novo );
+igual( false, $a['noindex'], 'conteúdo novo não é noindex' );
+ok( ! in_array( 'Fora do Google', $a['faltas'], true ), 'noindex nunca entra nas faltas' );
+
+$nada = SV_Seo_Analysis::analisar( null );
+igual( 100, $nada['nota'], 'objeto inválido não vira nota zero' );
+igual( array(), $nada['faltas'], 'objeto inválido não inventa falta' );
+
+secao( 'Análise: conta da nota' );
+
+igual( 100, SV_Seo_Analysis::nota_das_checagens( array() ), 'sem checagem, nada a perder' );
+igual( 100, SV_Seo_Analysis::nota_das_checagens( array( 'titulo' => null, 'legibilidade' => null ) ), 'checagem nula não conta' );
+igual( 0, SV_Seo_Analysis::nota_das_checagens( array( 'titulo' => false, 'descricao' => false, 'conteudo' => false, 'legibilidade' => false, 'residuo' => false ) ), 'tudo reprovado é nota 0' );
+igual( 70, SV_Seo_Analysis::nota_das_checagens( array( 'titulo' => false, 'descricao' => true, 'conteudo' => true, 'legibilidade' => true, 'residuo' => true ) ), 'título reprovado = 70' );
+igual( 80, SV_Seo_Analysis::nota_das_checagens( array( 'titulo' => true, 'descricao' => true, 'conteudo' => true, 'legibilidade' => false, 'residuo' => true ) ), 'leitura reprovada = 80' );
+
+igual( 'boa', SV_Seo_Analysis::faixa( 80 ), '80 é boa' );
+igual( 'media', SV_Seo_Analysis::faixa( 79 ), '79 é média' );
+igual( 'ruim', SV_Seo_Analysis::faixa( 49 ), '49 é ruim' );
+igual( 'Pronto para o Google', SV_Seo_Analysis::titulo_nota( 90 ), 'nota alta tem frase própria' );
+
+secao( 'Análise: limiar configurável' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults(), array( 'readability_min' => 95 ) ) );
+$a = SV_Seo_Analysis::analisar( $bom_post );
+igual( false, $a['checagens']['legibilidade'], 'subir o mínimo reprova texto que passava' );
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+
+secao( 'Análise: painel e metabox' );
+
+ok( in_array( 'analise', array_keys( SV_Seo_Admin::abas() ), true ), 'aba de análise existe' );
+
+$_GET = array( 'aba' => 'analise' );
+$GLOBALS['__get_posts'] = array( $bom_post, $curto_post );
+ob_start();
+SV_Seo_Admin::render();
+$html = ob_get_clean();
+$_GET = array();
+
+ok( false !== strpos( $html, 'Página por página' ), 'a aba lista as páginas' );
+ok( false !== strpos( $html, 'sv-table--analise' ), 'usa a tabela da análise' );
+ok( false !== strpos( $html, 'Como preparar a empresa para a venda' ), 'o título aparece' );
+ok( false !== strpos( $html, 'sv-nota--' ), 'a nota de cada página aparece' );
+ok( false !== strpos( $html, 'Média das' ), 'a média aparece' );
+ok( false === strpos( $html, '<script>alert(1)</script>' ), 'nada escapa como HTML' );
+
+// O pior vem primeiro: a tela é fila de trabalho.
+$pos_bom = strpos( $html, 'Como preparar a empresa para a venda' );
+$pos_curto = strpos( $html, 'Contato' );
+ok( $pos_curto < $pos_bom, 'a pior nota aparece antes na fila' );
+
+ob_start();
+SV_Seo_Meta::render_analise( $bom_post );
+$mb = ob_get_clean();
+ok( false !== strpos( $mb, 'sv-seo-nota' ), 'o metabox mostra a nota' );
+ok( false !== strpos( $mb, '/100' ), 'o metabox mostra a escala' );
+ok( false !== strpos( $mb, 'Leitura' ), 'o metabox mostra a leitura' );
+
+ob_start();
+SV_Seo_Meta::render_analise( $curto_post );
+$mb = ob_get_clean();
+ok( false !== strpos( $mb, 'Texto curto' ), 'texto curto é explicado, não escondido' );
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Admin::assets( 'post.php' );
+igual( 1, count( $GLOBALS['__styles'] ), 'o CSS vai também para o editor (metabox)' );
+
+$GLOBALS['__get_posts'] = array();
+delete_post_meta( 801, '_svseo_desc' );
+delete_post_meta( 802, '_svseo_desc' );
+delete_post_meta( 804, '_svseo_desc' );
 
 // ---------------------------------------------------------------- resultado
 

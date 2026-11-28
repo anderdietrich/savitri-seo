@@ -73,7 +73,9 @@ class SV_Seo_Admin {
 	public static function assets( $hook ) {
 		$telas = array( 'savitri_page_sv-seo', 'toplevel_page_sv-seo', 'admin_page_sv-seo' );
 
-		if ( ! in_array( $hook, $telas, true ) && 'edit.php' !== $hook ) {
+		// O metabox aparece no editor: a folha de estilo também precisa ir
+		// para lá, senão a nota sai sem forma nenhuma.
+		if ( ! in_array( $hook, $telas, true ) && 'edit.php' !== $hook && 'post.php' !== $hook && 'post-new.php' !== $hook ) {
 			return;
 		}
 
@@ -415,6 +417,7 @@ class SV_Seo_Admin {
 	public static function abas() {
 		return array(
 			'visao'           => 'Visão geral',
+			'analise'         => 'Análise por página',
 			'redirecionamentos' => 'Redirecionamentos',
 			'404'             => 'Endereços não encontrados',
 			'config'          => 'Configurações',
@@ -479,6 +482,12 @@ class SV_Seo_Admin {
 
 		if ( 'config' === $aba ) {
 			self::render_config();
+		} elseif ( 'analise' === $aba ) {
+			if ( class_exists( 'SV_Seo_Analysis' ) ) {
+				self::render_analise();
+			} else {
+				echo '<div class="sv-notice sv-notice--erro">O módulo de análise ainda não foi enviado para o servidor.</div>';
+			}
 		} elseif ( 'redirecionamentos' === $aba ) {
 			// Guarda de propósito: se o arquivo do módulo ainda não estiver no
 			// servidor (janela entre um envio e outro), a aba avisa em vez de
@@ -698,6 +707,130 @@ class SV_Seo_Admin {
 				</section>
 			</aside>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Aba "Análise por página": a nota de cada conteúdo e o que fazer.
+	 *
+	 * A ordenação é por nota, do pior para o melhor: a tela é uma fila de
+	 * trabalho, não um relatório de vaidade. Conteúdo em noindex fica no fim,
+	 * porque tirá-lo do Google foi decisão, não descuido.
+	 *
+	 * @return void
+	 */
+	private static function render_analise() {
+		$posts = self::conteudos();
+
+		$linhas = array();
+
+		foreach ( $posts as $post ) {
+			$analise = SV_Seo_Analysis::analisar( $post );
+
+			$linhas[] = array(
+				'post'    => $post,
+				'id'      => (int) $post->ID,
+				'titulo'  => (string) $post->post_title,
+				'tipo'    => (string) $post->post_type,
+				'nota'    => (int) $analise['nota'],
+				'faltas'  => $analise['faltas'],
+				'leitura' => $analise['legibilidade'],
+				'noindex' => (bool) $analise['noindex'],
+			);
+		}
+
+		usort(
+			$linhas,
+			function ( $a, $b ) {
+				if ( $a['noindex'] !== $b['noindex'] ) {
+					return $a['noindex'] ? 1 : -1;
+				}
+
+				return $a['nota'] <=> $b['nota'];
+			}
+		);
+
+		$soma  = 0;
+		$media = 0;
+
+		foreach ( $linhas as $linha ) {
+			$soma += $linha['nota'];
+		}
+
+		if ( ! empty( $linhas ) ) {
+			$media = (int) round( $soma / count( $linhas ) );
+		}
+		?>
+		<section class="sv-score sv-score--<?php echo esc_attr( SV_Seo_Analysis::faixa( $media ) ); ?>">
+			<div class="sv-score__num">
+				<span><?php echo esc_html( (string) $media ); ?></span>
+				<small>/100</small>
+			</div>
+			<div class="sv-score__text">
+				<h2><?php echo esc_html( 'Média das ' . number_format_i18n( count( $linhas ) ) . ' páginas' ); ?></h2>
+				<p><?php esc_html_e( 'A nota olha título, descrição, tamanho do texto e facilidade de leitura. Comece pela primeira da lista: é a que mais precisa.', 'savitri-seo' ); ?></p>
+			</div>
+		</section>
+
+		<section class="sv-card" style="margin-top:18px">
+			<div class="sv-card__head">
+				<div>
+					<h2 class="sv-card__title"><?php esc_html_e( 'Página por página', 'savitri-seo' ); ?></h2>
+					<p class="sv-card__hint"><?php esc_html_e( 'Da pior nota para a melhor. O que fazer está escrito ao lado de cada uma.', 'savitri-seo' ); ?></p>
+				</div>
+			</div>
+			<?php if ( empty( $linhas ) ) : ?>
+				<div class="sv-card__body">
+					<p class="sv-empty"><?php esc_html_e( 'Nenhum conteúdo publicado ainda.', 'savitri-seo' ); ?></p>
+				</div>
+			<?php else : ?>
+				<table class="sv-table sv-table--analise">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Conteúdo', 'savitri-seo' ); ?></th>
+							<th class="sv-col-nota"><?php esc_html_e( 'Nota', 'savitri-seo' ); ?></th>
+							<th><?php esc_html_e( 'O que fazer', 'savitri-seo' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $linhas as $linha ) : ?>
+							<tr>
+								<td>
+									<span class="sv-name"><?php echo esc_html( $linha['titulo'] ); ?></span>
+									<span class="sv-sub">
+										<?php echo esc_html( 'page' === $linha['tipo'] ? 'Página' : 'Post' ); ?>
+										<?php if ( $linha['noindex'] ) : ?>
+											· <?php esc_html_e( 'fora do Google', 'savitri-seo' ); ?>
+										<?php endif; ?>
+									</span>
+								</td>
+								<td class="sv-col-nota">
+									<span class="sv-nota sv-nota--<?php echo esc_attr( SV_Seo_Analysis::faixa( $linha['nota'] ) ); ?>">
+										<?php echo esc_html( (string) $linha['nota'] ); ?>
+									</span>
+								</td>
+								<td>
+									<?php if ( empty( $linha['faltas'] ) ) : ?>
+										<span class="sv-tag sv-tag--ok"><?php esc_html_e( 'Nada a ajustar', 'savitri-seo' ); ?></span>
+									<?php else : ?>
+										<ul class="sv-faltas">
+											<?php foreach ( $linha['faltas'] as $falta ) : ?>
+												<li><?php echo esc_html( $falta ); ?></li>
+											<?php endforeach; ?>
+										</ul>
+									<?php endif; ?>
+								</td>
+								<td class="sv-col-actions">
+									<a class="sv-link" href="<?php echo esc_url( (string) get_edit_post_link( $linha['id'] ) ); ?>">
+										<?php esc_html_e( 'Abrir', 'savitri-seo' ); ?>
+									</a>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</section>
 		<?php
 	}
 
