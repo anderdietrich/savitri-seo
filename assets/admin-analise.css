@@ -204,14 +204,3 @@
 .sv-notice--ok { border-left-color: #12a15a; background: #eef9f2; }
 .sv-notice--erro { border-left-color: #b3261e; background: #fdf1ef; }
 
-.sv-app .sv-btn--quiet {
-	background: #eef2f7;
-	border: 1px solid #c3cedb;
-	color: #0d1b2b;
-	box-shadow: none;
-}
-
-.sv-app .sv-btn--quiet:hover {
-	background: #e2e9f2;
-	color: #0d1b2b;
-}

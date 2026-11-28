@@ -707,6 +707,31 @@
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
+/* Botão discreto: ação secundária não deve competir com a principal.
+   Fica no CSS base porque é usado em todas as abas. */
+.sv-app .sv-btn--quiet,
+.sv-app .sv-btn--quiet:link,
+.sv-app .sv-btn--quiet:visited {
+	background: #eef2f7;
+	border: 1px solid #c3cedb;
+	color: #0d1b2b;
+	box-shadow: none;
+}
+
+.sv-app .sv-btn--quiet:hover {
+	background: #e2e9f2;
+	border-color: #a9b8ca;
+	color: #0d1b2b;
+}
+
+.sv-app .sv-btn--sm {
+	min-height: 32px;
+	padding: 0 14px;
+	font-size: 12.5px;
+	line-height: 30px;
+}
+
+
 /* ---------- coluna da lista de posts ---------- */
 
 .sv-col-seo {

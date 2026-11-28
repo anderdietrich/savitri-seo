@@ -37,9 +37,22 @@ class SV_Seo_Gsc_Painel {
 			return;
 		}
 
+		// Uma grade só para a aba inteira: assim a coluna da direita não fica
+		// vazia embaixo e as credenciais acompanham o conteúdo que explicam.
+		echo '<div class="sv-grid">';
+		echo '<div class="sv-main">';
+
 		self::dados( $cfg );
 		self::inspecao( $cfg );
+
+		echo '</div>';
+		echo '<aside class="sv-side">';
+
+		self::como_ler();
 		self::credenciais( $cfg, true );
+
+		echo '</aside>';
+		echo '</div>';
 	}
 
 	/**
@@ -287,9 +300,7 @@ class SV_Seo_Gsc_Painel {
 			</section>
 		<?php endif; ?>
 
-		<div class="sv-grid">
-			<div class="sv-main">
-				<?php if ( is_array( $cache ) ) : ?>
+		<?php if ( is_array( $cache ) ) : ?>
 					<?php
 					self::tabela( 'Consultas que trazem visitas', $consultas['query'], isset( $cache['query'] ) ? $cache['query'] : array(), 'query' );
 					self::tabela( 'Páginas que o Google mostra', $consultas['page'], isset( $cache['page'] ) ? $cache['page'] : array(), 'page' );
@@ -300,29 +311,34 @@ class SV_Seo_Gsc_Painel {
 						self::tabela( 'Por país', $consultas['country'], isset( $cache['country'] ) ? $cache['country'] : array(), 'country', false );
 						?>
 					</div>
-				<?php else : ?>
-					<section class="sv-card">
-						<div class="sv-card__body">
-							<p class="sv-empty"><?php esc_html_e( 'Sem dados agora: a leitura falhou. Corrija o aviso acima e clique em Atualizar.', 'savitri-seo' ); ?></p>
-						</div>
-					</section>
-				<?php endif; ?>
-			</div>
+		<?php else : ?>
+			<section class="sv-card">
+				<div class="sv-card__body">
+					<p class="sv-empty"><?php esc_html_e( 'Sem dados agora: a leitura falhou. Corrija o aviso acima e clique em Atualizar.', 'savitri-seo' ); ?></p>
+				</div>
+			</section>
+		<?php endif; ?>
+		<?php
+	}
 
-			<aside class="sv-side">
-				<section class="sv-card">
-					<div class="sv-card__head">
-						<div>
-							<h2 class="sv-card__title"><?php esc_html_e( 'Como ler', 'savitri-seo' ); ?></h2>
-						</div>
-					</div>
-					<div class="sv-card__body">
-						<p class="sv-help"><?php esc_html_e( 'Cliques são as visitas vindas da busca do Google. Impressões são quantas vezes um link do site apareceu. CTR é a fatia de quem clicou, e posição média é o lugar médio no resultado.', 'savitri-seo' ); ?></p>
-						<p class="sv-help"><?php esc_html_e( 'Consulta com muita impressão e pouco clique costuma ser título ou descrição fracos. Consulta na segunda página é onde um link interno ajuda a subir.', 'savitri-seo' ); ?></p>
-					</div>
-				</section>
-			</aside>
-		</div>
+	/**
+	 * Cartão "Como ler", que fica na coluna da direita.
+	 *
+	 * @return void
+	 */
+	private static function como_ler() {
+		?>
+		<section class="sv-card">
+			<div class="sv-card__head">
+				<div>
+					<h2 class="sv-card__title"><?php esc_html_e( 'Como ler', 'savitri-seo' ); ?></h2>
+				</div>
+			</div>
+			<div class="sv-card__body">
+				<p class="sv-help"><?php esc_html_e( 'Cliques são as visitas vindas da busca do Google. Impressões são quantas vezes um link do site apareceu. CTR é a fatia de quem clicou, e posição média é o lugar médio no resultado.', 'savitri-seo' ); ?></p>
+				<p class="sv-help"><?php esc_html_e( 'Consulta com muita impressão e pouco clique costuma ser título ou descrição fracos. Consulta na segunda página é onde um link interno ajuda a subir.', 'savitri-seo' ); ?></p>
+			</div>
+		</section>
 		<?php
 	}
 
@@ -501,35 +517,31 @@ class SV_Seo_Gsc_Painel {
 			? 'https://' . substr( $padrao, 10 ) . '/'
 			: $padrao;
 		?>
-		<div class="sv-grid">
-			<div class="sv-main">
-				<section class="sv-card">
-					<div class="sv-card__head">
-						<div>
-							<h2 class="sv-card__title"><?php esc_html_e( 'Está no índice do Google?', 'savitri-seo' ); ?></h2>
-							<p class="sv-card__hint"><?php esc_html_e( 'Consulta a API de inspeção: diz se a página está indexada, se o Google conseguiu buscá-la e se algum noindex a barra.', 'savitri-seo' ); ?></p>
-						</div>
-					</div>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="sv-card__body sv-form">
-						<input type="hidden" name="action" value="sv_seo_gsc_inspecionar" />
-						<?php wp_nonce_field( 'sv_seo_gsc_inspecionar' ); ?>
-
-						<p class="sv-field">
-							<label for="sv-gsc-url"><?php esc_html_e( 'Endereço', 'savitri-seo' ); ?></label>
-							<input type="url" id="sv-gsc-url" name="sv_url" value="<?php echo esc_attr( $exemplo ); ?>" />
-						</p>
-
-						<p class="sv-submit">
-							<button type="submit" class="sv-btn"><?php esc_html_e( 'Inspecionar', 'savitri-seo' ); ?></button>
-						</p>
-					</form>
-				</section>
-
-				<?php if ( is_array( $resultado ) ) : ?>
-					<?php self::resultado_inspecao( $resultado ); ?>
-				<?php endif; ?>
+		<section class="sv-card">
+			<div class="sv-card__head">
+				<div>
+					<h2 class="sv-card__title"><?php esc_html_e( 'Está no índice do Google?', 'savitri-seo' ); ?></h2>
+						<p class="sv-card__hint"><?php esc_html_e( 'Consulta a API de inspeção: diz se a página está indexada, se o Google conseguiu buscá-la e se algum noindex a barra.', 'savitri-seo' ); ?></p>
+				</div>
 			</div>
-		</div>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="sv-card__body sv-form">
+					<input type="hidden" name="action" value="sv_seo_gsc_inspecionar" />
+					<?php wp_nonce_field( 'sv_seo_gsc_inspecionar' ); ?>
+
+					<p class="sv-field">
+						<label for="sv-gsc-url"><?php esc_html_e( 'Endereço', 'savitri-seo' ); ?></label>
+						<input type="url" id="sv-gsc-url" name="sv_url" value="<?php echo esc_attr( $exemplo ); ?>" />
+					</p>
+
+					<p class="sv-submit">
+						<button type="submit" class="sv-btn"><?php esc_html_e( 'Inspecionar', 'savitri-seo' ); ?></button>
+					</p>
+				</form>
+		</section>
+
+		<?php if ( is_array( $resultado ) ) : ?>
+			<?php self::resultado_inspecao( $resultado ); ?>
+		<?php endif; ?>
 		<?php
 	}
 
