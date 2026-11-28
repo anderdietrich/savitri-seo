@@ -163,6 +163,8 @@ function esc_url_raw( $u ) {
 }
 function esc_textarea( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_html__( $t, $d = '' ) { return $t; }
+function esc_html_e( $t, $d = '' ) { echo $t; }
+function esc_attr_e( $t, $d = '' ) { echo $t; }
 function __( $t, $d = '' ) { return $t; }
 function selected( $a, $b, $echo = true ) { return (string) $a === (string) $b ? ' selected="selected"' : ''; }
 
@@ -201,6 +203,66 @@ function get_author_posts_url( $id ) {
 }
 
 function get_the_category( $id ) { return array(); }
+
+function get_posts( $args = array() ) {
+	return $GLOBALS['__get_posts'] ?? array();
+}
+
+function get_post( $id ) {
+	$todos = $GLOBALS['__get_posts'] ?? array();
+
+	foreach ( $todos as $p ) {
+		if ( (int) $p->ID === (int) $id ) {
+			return $p;
+		}
+	}
+
+	return null;
+}
+
+function get_edit_post_link( $id, $ctx = 'display' ) {
+	return 'https://savitribc.test/wp-admin/post.php?post=' . (int) $id . '&action=edit';
+}
+
+function settings_fields( $grupo ) {
+	echo '<input type="hidden" name="option_page" value="' . esc_attr( $grupo ) . '" />';
+}
+
+function wp_enqueue_style( $nome, $url = '', $deps = array(), $versao = '' ) {
+	$GLOBALS['__styles'][] = array( $nome, $url, $versao );
+	return true;
+}
+
+function add_query_arg( $args, $url = '' ) {
+	$partes = array();
+
+	foreach ( (array) $args as $k => $v ) {
+		if ( '' === $v || null === $v ) {
+			continue;
+		}
+		$partes[] = rawurlencode( $k ) . '=' . rawurlencode( (string) $v );
+	}
+
+	if ( empty( $partes ) ) {
+		return $url;
+	}
+
+	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . implode( '&', $partes );
+}
+
+function sanitize_key( $k ) {
+	return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) );
+}
+
+function number_format_i18n( $n, $dec = 0 ) {
+	return number_format( (float) $n, (int) $dec, ',', '.' );
+}
+
+function _n( $single, $plural, $n, $d = '' ) {
+	return ( 1 === (int) $n ) ? $single : $plural;
+}
+
+function is_wp_error( $v ) { return false; }
 function has_post_thumbnail( $post ) { return false; }
 function get_the_post_thumbnail_url( $post, $tam = '' ) { return ''; }
 function wp_get_attachment_image_url( $id, $tam = '' ) { return 'https://savitribc.test/img-' . $id . '.jpg'; }
@@ -316,6 +378,7 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-meta.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-head.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-schema.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
+require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
 // ------------------------------------------------------------------- os testes
 
@@ -785,6 +848,273 @@ $slugs = array_map( function ( $i ) { return $i[2]; }, $GLOBALS['submenu']['savi
 igual( array( 'sv-leads', 'sv-access', 'sv-bridge', 'sv-seo' ), $slugs, 'ordem correta e sem duplicata do pai' );
 ok( ! in_array( 'sv-leads-settings', $slugs, true ), 'configurações do Leads fora do menu' );
 
+secao( 'Painel: resíduo no título' );
+
+ok( SV_Seo_Admin::tem_residuo( 'Planejamento sucessório - Copy' ), 'pega "- Copy" no fim' );
+ok( SV_Seo_Admin::tem_residuo( 'Copy of Investimentos' ), 'pega "Copy of" no começo' );
+ok( SV_Seo_Admin::tem_residuo( 'Governança - Cópia' ), 'pega "- Cópia" acentuado' );
+ok( ! SV_Seo_Admin::tem_residuo( 'Copyright e marcas' ), '"Copyright" não é resíduo' );
+ok( ! SV_Seo_Admin::tem_residuo( 'Copywriting para vendas' ), '"Copywriting" não é resíduo' );
+
+secao( 'Painel: problemas por conteúdo' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+update_option( 'sv_seo_org', SV_Seo_Settings::org_defaults() );
+
+// Conteúdo em branco: sem título no SEO (o template ainda dá um título do
+// post vazio) e sem descrição.
+$vazio = post_fake( array( 'ID' => 70, 'post_title' => '', 'post_type' => 'post' ) );
+$probs = SV_Seo_Admin::problemas( $vazio );
+ok( in_array( 'sem_desc', $probs, true ), 'post sem conteúdo é sinalizado sem descrição' );
+ok( ! in_array( 'noindex', $probs, true ), 'conteúdo novo NÃO nasce noindex' );
+
+$bom = post_fake(
+	array(
+		'ID'           => 71,
+		'post_title'   => 'Como preparar a empresa para venda',
+		'post_type'    => 'post',
+		'post_content' => 'Um texto curto e claro sobre preparação de empresas para a venda.',
+	)
+);
+SV_Seo_Meta::set( 71, 'desc', 'Guia prático para preparar a empresa antes de abrir a venda.' );
+$probs = SV_Seo_Admin::problemas( $bom );
+igual( array(), $probs, 'conteúdo com título e descrição não tem pendência' );
+
+$longo = post_fake(
+	array(
+		'ID'         => 72,
+		'post_title' => str_repeat( 'palavra ', 12 ),
+		'post_type'  => 'post',
+	)
+);
+SV_Seo_Meta::set( 72, 'title', str_repeat( 'palavra ', 12 ) . '- Copy' );
+SV_Seo_Meta::set( 72, 'desc', str_repeat( 'texto ', 40 ) );
+$probs = SV_Seo_Admin::problemas( $longo );
+ok( in_array( 'titulo_longo', $probs, true ), 'título acima de 60 é sinalizado' );
+ok( in_array( 'desc_longa', $probs, true ), 'descrição acima de 160 é sinalizada' );
+ok( in_array( 'residuo', $probs, true ), 'título com Copy é sinalizado' );
+
+SV_Seo_Meta::set( 72, 'robots', 'noindex' );
+$probs = SV_Seo_Admin::problemas( $longo );
+ok( in_array( 'noindex', $probs, true ), 'noindex marcado à mão aparece na lista' );
+
+secao( 'Painel: nota' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+
+$limpo_a = post_fake( array( 'ID' => 74, 'post_title' => 'Um', 'post_content' => 'Texto.', 'post_type' => 'post' ) );
+$limpo_b = post_fake( array( 'ID' => 75, 'post_title' => 'Dois', 'post_content' => 'Texto.', 'post_type' => 'page' ) );
+
+$r = SV_Seo_Admin::avaliar( array( $limpo_a, $limpo_b ) );
+igual( 2, $r['total'], 'conta os conteúdos' );
+igual( 100, $r['nota'], 'sem pendência a nota é 100' );
+igual( array(), $r['itens'], 'nada na lista quando está tudo certo' );
+
+// Sem título salvo o template ainda monta "%titulo% | %site%": com título
+// vazio sobra "| Site", que é um título ruim mas não vazio. O que a nota
+// precisa pegar aqui é a descrição ausente.
+$ruim = post_fake( array( 'ID' => 76, 'post_title' => '', 'post_content' => '', 'post_type' => 'post' ) );
+$r    = SV_Seo_Admin::avaliar( array( $limpo_a, $limpo_b, $ruim ) );
+ok( $r['nota'] < 100, 'conteúdo sem descrição derruba a nota' );
+ok( $r['nota'] >= 70, 'uma pendência em três conteúdos não zera a nota' );
+igual( 1, count( $r['itens'] ), 'só o conteúdo com pendência entra na lista' );
+igual( 76, $r['itens'][0]['id'], 'a lista aponta o conteúdo certo' );
+
+// noindex não é defeito: sai do Google por decisão, não por descuido.
+$fora = post_fake( array( 'ID' => 77, 'post_title' => 'Contato', 'post_content' => 'Texto.', 'post_type' => 'page' ) );
+SV_Seo_Meta::set( 77, 'robots', 'noindex' );
+$r = SV_Seo_Admin::avaliar( array( $limpo_a, $fora ) );
+igual( 100, $r['nota'], 'noindex não tira nota' );
+igual( array(), $r['itens'], 'noindex não entra na lista de pendências' );
+igual( 1, $r['noindex'], 'noindex é contado à parte' );
+delete_post_meta( 77, '_svseo_robots' );
+
+$r = SV_Seo_Admin::avaliar( array() );
+igual( 100, $r['nota'], 'sem conteúdo a nota não inventa problema' );
+
+secao( 'Painel: faixas da nota' );
+
+igual( 'boa', SV_Seo_Admin::faixa( 80 ), '80 é boa' );
+igual( 'boa', SV_Seo_Admin::faixa( 100 ), '100 é boa' );
+igual( 'media', SV_Seo_Admin::faixa( 79 ), '79 é média' );
+igual( 'media', SV_Seo_Admin::faixa( 50 ), '50 é média' );
+igual( 'ruim', SV_Seo_Admin::faixa( 49 ), '49 é ruim' );
+
+secao( 'Painel: rótulos' );
+
+igual(
+	array( 'Sem título para o Google', 'Sem descrição' ),
+	SV_Seo_Admin::rotulos( array( 'sem_titulo', 'sem_desc' ) ),
+	'rótulos legíveis'
+);
+igual( array(), SV_Seo_Admin::rotulos( array( 'chave_inventada' ) ), 'chave desconhecida é ignorada' );
+
+secao( 'Painel: colunas da lista' );
+
+$colunas = SV_Seo_Admin::colunas( array( 'cb' => '', 'title' => 'Título', 'date' => 'Data' ) );
+igual( 'SEO', $colunas['sv_seo'], 'coluna SEO acrescentada' );
+$chaves = array_keys( $colunas );
+igual( 'title', $chaves[1], 'ordem preservada' );
+igual( 'sv_seo', $chaves[2], 'SEO logo depois do título' );
+
+$sem_title = SV_Seo_Admin::colunas( array( 'cb' => '', 'date' => 'Data' ) );
+igual( 'sv_seo', array_keys( $sem_title )[ count( $sem_title ) - 1 ], 'sem coluna título, SEO entra no fim' );
+
+ob_start();
+SV_Seo_Admin::coluna( 'cb', 71 );
+$saida = ob_get_clean();
+igual( '', $saida, 'coluna estranha não imprime nada' );
+
+$GLOBALS['__get_posts'] = array( $bom );
+ob_start();
+SV_Seo_Admin::coluna( 'sv_seo', 71 );
+$ok_saida = ob_get_clean();
+ok( false !== strpos( $ok_saida, 'sv-dot--ok' ), 'conteúdo certo sai com indicador verde' );
+ok( false !== strpos( $ok_saida, 'Ok' ), 'conteúdo certo sai com "Ok"' );
+
+$GLOBALS['__get_posts'] = array( $longo );
+ob_start();
+SV_Seo_Admin::coluna( 'sv_seo', 72 );
+$warn = ob_get_clean();
+ok( false !== strpos( $warn, 'sv-dot--warn' ), 'conteúdo com problema sai com indicador âmbar' );
+ok( false !== strpos( $warn, 'Título longo demais' ), 'a coluna diz o que falta' );
+
+$GLOBALS['__get_posts'] = array();
+ob_start();
+SV_Seo_Admin::coluna( 'sv_seo', 999 );
+$nada = ob_get_clean();
+igual( '—', $nada, 'post inexistente não quebra a lista' );
+
+secao( 'Painel: aba pedida na URL' );
+
+$_GET = array();
+igual( 'visao', SV_Seo_Admin::aba_atual(), 'sem parâmetro abre a visão geral' );
+
+$_GET = array( 'aba' => 'config' );
+igual( 'config', SV_Seo_Admin::aba_atual(), 'aba válida é respeitada' );
+
+$_GET = array( 'aba' => '../../wp-config' );
+igual( 'visao', SV_Seo_Admin::aba_atual(), 'aba inventada cai na visão geral' );
+
+$_GET = array( 'aba' => '<script>' );
+igual( 'visao', SV_Seo_Admin::aba_atual(), 'aba com marcação é recusada' );
+
+$_GET = array();
+
+secao( 'Painel: folha de estilo' );
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Admin::assets( 'index.php' );
+igual( 0, count( $GLOBALS['__styles'] ), 'não carrega CSS em outra tela' );
+
+// A coluna de SEO da lista precisa do estilo (bolinha e rótulo).
+$GLOBALS['__styles'] = array();
+SV_Seo_Admin::assets( 'edit.php' );
+igual( 1, count( $GLOBALS['__styles'] ), 'carrega CSS na lista de posts' );
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Admin::assets( 'savitri_page_sv-seo' );
+igual( 1, count( $GLOBALS['__styles'] ), 'carrega CSS na tela do plugin' );
+ok( false !== strpos( $GLOBALS['__styles'][0][1], 'assets/admin.css' ), 'CSS é o assets/admin.css' );
+ok( is_readable( SV_SEO_DIR . 'assets/admin.css' ), 'assets/admin.css existe' );
+
+$GLOBALS['__styles'] = array();
+SV_Seo_Admin::assets( 'toplevel_page_sv-seo' );
+igual( 1, count( $GLOBALS['__styles'] ), 'hook antigo do menu também carrega o CSS' );
+
+secao( 'Painel: marcação' );
+
+// Um conteúdo com pendência real e título legível: é o que a tabela mostra.
+// Sem conteúdo e sem descrição gravada, não há de onde tirar descrição.
+$pendente = post_fake(
+	array(
+		'ID'           => 73,
+		'post_title'   => 'Como preparar a empresa para venda',
+		'post_type'    => 'post',
+		'post_content' => '',
+		'post_excerpt' => '',
+	)
+);
+
+$GLOBALS['__get_posts'] = array( $bom, $pendente );
+
+ob_start();
+SV_Seo_Admin::render();
+$html = ob_get_clean();
+
+ok( false !== strpos( $html, 'class="wrap sv-app"' ), 'tela usa o escopo .sv-app' );
+ok( false !== strpos( $html, 'sv-hero' ), 'tela tem o hero' );
+ok( false !== strpos( $html, 'sv-tabs' ), 'tela tem as abas' );
+ok( false !== strpos( $html, 'Visão geral' ), 'aba da visão geral' );
+ok( false !== strpos( $html, 'Configurações' ), 'aba de configurações' );
+ok( false !== strpos( $html, 'sv-score' ), 'nota aparece' );
+ok( false !== strpos( $html, 'sv-table' ), 'tabela de pendências aparece' );
+ok( false !== strpos( $html, 'Como preparar a empresa para venda' ), 'título do conteúdo aparece' );
+ok( false !== strpos( $html, 'Sem descrição' ), 'a pendência aparece nomeada' );
+ok( false === strpos( $html, 'Plugin em construção' ), 'texto de obra saiu da tela' );
+
+// Título com marcação não pode vazar como HTML. O post_title é gravado cru
+// (a API REST aceita HTML), então o que sai na tela precisa ser escapado.
+$perigoso = post_fake(
+	array(
+		'ID'           => 78,
+		'post_title'   => '<script>alert(1)</script>',
+		'post_type'    => 'post',
+		'post_content' => '',
+		'post_excerpt' => '',
+	)
+);
+$GLOBALS['__get_posts'] = array( $perigoso );
+ob_start();
+SV_Seo_Admin::render();
+$html = ob_get_clean();
+ok( false === strpos( $html, '<script>alert(1)</script>' ), 'título do conteúdo não vaza como HTML' );
+ok( false !== strpos( $html, '&lt;script&gt;' ), 'título sai escapado' );
+
+$GLOBALS['__get_posts'] = array();
+
+secao( 'Painel: formulário de configuração' );
+
+$_GET = array( 'aba' => 'config' );
+ob_start();
+SV_Seo_Admin::render();
+$conf = ob_get_clean();
+$_GET = array();
+
+ok( false !== strpos( $conf, 'action="https://savitribc.test/wp-admin/options.php"' ), 'form posta em options.php' );
+ok( false !== strpos( $conf, 'name="sv_seo_settings[post_title_tpl]"' ), 'campo de template de título' );
+ok( false !== strpos( $conf, 'name="sv_seo_org[name]"' ), 'campo de dados da empresa' );
+ok( false !== strpos( $conf, 'name="sv_seo_settings[noindex_author]"' ), 'caixa de indexação' );
+ok( false !== strpos( $conf, 'name="sv_seo_settings[og_enabled]" value="0"' ), 'check-box desligado manda 0' );
+ok( false === strpos( $conf, 'Plugin em construção' ), 'configuração também sem texto de obra' );
+
+// O que está gravado precisa aparecer marcado no formulário.
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults(), array( 'noindex_author' => 0 ) ) );
+$_GET = array( 'aba' => 'config' );
+ob_start();
+SV_Seo_Admin::render();
+$conf = ob_get_clean();
+$_GET = array();
+ok( false === strpos( $conf, 'id="sv-noindex_author" name="sv_seo_settings[noindex_author]" value="1" checked' ), 'opção desligada aparece desmarcada' );
+
+update_option( 'sv_seo_settings', array_merge( SV_Seo_Settings::defaults() ) );
+
+secao( 'Painel: index é o padrão' );
+
+// A regra inviolável, em teste: nenhum padrão manda conteúdo para noindex.
+$padrao = SV_Seo_Settings::defaults();
+ok( 1 === $padrao['og_enabled'], 'OG nasce ligado' );
+ok( 1 === $padrao['sitemap_enabled'], 'sitemap nasce ligado' );
+
+$novo_sem_meta = post_fake( array( 'ID' => 79, 'post_title' => 'Novo', 'post_content' => 'Texto.', 'post_type' => 'post' ) );
+ok( ! SV_Seo_Meta::is_noindex( 79 ), 'conteúdo novo não é noindex' );
+
+// A tela só marca noindex quando há noindex gravado; nenhuma pendência de
+// nota pode incluir noindex.
+foreach ( SV_Seo_Admin::avaliar( array( $novo_sem_meta ) )['itens'] as $item ) {
+	ok( ! in_array( 'Fora do Google (noindex)', $item['rotulos'], true ), 'pendência nunca é noindex por omissão' );
+}
+
 secao( 'Segurança' );
 
 $src_head = file_get_contents( SV_SEO_DIR . 'includes/class-sv-seo-head.php' );
@@ -801,11 +1131,11 @@ ok( false !== strpos( $src_schema, "is_404()" ), 'schema não sai em 404' );
 
 secao( 'Arquivos do plugin' );
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'assets/admin.css' ) as $arq ) {
 	ok( is_readable( SV_SEO_DIR . $arq ), "existe: {$arq}" );
 }
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php' ) as $arq ) {
 	$cmd = escapeshellarg( PHP_BINARY ) . ' -l ' . escapeshellarg( SV_SEO_DIR . $arq ) . ' 2>&1';
 	$out = shell_exec( $cmd );
 	ok( false !== strpos( (string) $out, 'No syntax errors' ), "sintaxe ok: {$arq}" );

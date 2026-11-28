@@ -174,20 +174,12 @@ class SV_Seo_Menu {
 	/**
 	 * Tela principal do plugin.
 	 *
-	 * A tela completa (Fase 1) é montada no class-sv-seo-admin.php. Até lá,
-	 * esta função só mostra o estado, para o menu não abrir em branco.
+	 * A marcação mora em SV_Seo_Admin; aqui só se mantém o ponto de entrada
+	 * que o add_submenu_page() conhece.
 	 *
 	 * @return void
 	 */
 	public static function render_tela() {
-		if ( ! current_user_can( SV_Seo_Settings::CAP ) ) {
-			wp_die( esc_html__( 'Acesso negado.', 'savitri-seo' ) );
-		}
-
-		echo '<div class="wrap sv-app">';
-		echo '<h1>Savitri SEO</h1>';
-		echo '<p>' . esc_html__( 'Plugin em construção. A tela completa entra na Fase 1.', 'savitri-seo' ) . '</p>';
-		echo '<p><strong>' . esc_html__( 'Versão', 'savitri-seo' ) . ':</strong> ' . esc_html( SV_SEO_VERSION ) . '</p>';
-		echo '</div>';
+		SV_Seo_Admin::render();
 	}
 }

@@ -3,10 +3,10 @@
 Plugin de SEO para savitribc.com.br. Quarto item do menu Savitri.
 Plano completo em `artifacts/plano-plugin-seo.pdf`.
 
-**Última atualização:** 27/11/2026 23:45
-**Versão atual:** 0.1.0 (instalada e ATIVA no site)
+**Última atualização:** 28/11/2026 00:55
+**Versão atual:** 0.2.0 (instalada e ATIVA no site)
 **Status:** Fase 0 concluída. Fase 1 em andamento.
-**Testes:** 124 asserções, 0 falhas
+**Testes:** 199 asserções, 0 falhas
 
 ---
 
@@ -110,8 +110,8 @@ work/savitri-seo/
 - [x] 1.2 `class-sv-seo-meta.php`: campos por post, sanitização, metabox no editor clássico e no Gutenberg
 - [x] 1.3 `class-sv-seo-head.php`: title (templates), description, canonical (sem duplicar), robots via `wp_robots`, og/twitter
 - [x] 1.4 `class-sv-seo-schema.php`: `@graph` com Organization/ProfessionalService, WebSite, WebPage, Article, Person, BreadcrumbList
-- [ ] 1.5 `class-sv-seo-admin.php`: tela principal (nota geral, o que falta), aba de configurações, colunas na lista de posts/páginas
-- [ ] 1.6 Purgar LiteSpeed ao salvar post
+- [x] 1.5 `class-sv-seo-admin.php`: tela principal (nota geral, o que falta), aba de configurações, colunas na lista de posts/páginas
+- [x] 1.6 Purgar LiteSpeed ao salvar post
 - [ ] 1.7 Corrigir os 5 títulos com "Copy" (IDs 123, 129, 132, 139, 147)
 - [ ] 1.8 Preencher título e descrição das 10 páginas e 14 posts (valores iniciais sensatos, derivados do conteúdo)
 
@@ -141,6 +141,10 @@ work/savitri-seo/
 - [ ] I.4 Adicionar ao Menu único (ordem `sv-leads, sv-access, sv-bridge, sv-seo`)
 
 ---
+
+## Diário de bordo (novo)
+- **28/11 00:55** — Tarefa 1.5 entregue e no site (0.2.0): tela única com abas "Visão geral" e "Configurações", nota 0-100, seis indicadores clicáveis de problema, tabela "O que ajustar" com link direto para o editor, card "O que já está ligado", coluna SEO nas listas de posts/páginas e CSS novo (`assets/admin.css`, `.sv-app`). A "nota de tamanho" mede o título que o Anderson escreve, não o título com o sufixo "| Savitri Business Consulting" — senão o site inteiro apareceria como "título longo" por causa de uma escolha única. 199 asserções. Enviado na ordem certa (assets → includes → principal), HTTP 200 na home, blog e LP.
+- **Pendência imediata**: as abas de configuração salvam via options.php; ainda não testei o POST real no site (não tenho login do wp-admin). Wording dos campos é final.
 
 ## Pendente do Anderson
 - Projeto no Google Cloud para a Fase 4 (Search Console no painel).
