@@ -157,4 +157,4 @@ work/savitri-seo/
 - **27/11 23:33** — Esqueleto criado. Decisões tomadas e registradas acima. Rotina de 30 min ativa.
 - **27/11 23:58** — Evy revisou produção e achou 3 bugs meus (canonical do blog → home, og:image ausente, blocos colados). Os três corrigidos e cobertos por teste (122 asserções). Envio bloqueado por `sv_bridge_locked` no meu IP; aguardando a janela.
 - **27/11 23:45** — Fase 0 concluída e Fase 1 adiantada. Plugin ATIVO no site. Home e post já saem com description, og e JSON-LD válido. 113 asserções. Três bugs achados no HTML servido (título da home, og:type, corte de palavra) e corrigidos.
-- **Próximo passo:** tarefa 1.5 — a tela do painel (`class-sv-seo-admin.php`) com nota geral e o que falta; depois 1.6 a 1.8.
+- **Próximo passo:** tarefa 1.7 (corrigir os 5 títulos com "Copy": IDs 123, 129, 132, 139, 147) e 1.8 (preencher título/descrição das 10 páginas e 14 posts). O conteúdo dos posts já está escrito pela Kelly em `artifacts/seo-blog-savitri.md` — confere antes de aplicar.
