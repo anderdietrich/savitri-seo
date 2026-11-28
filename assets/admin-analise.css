@@ -1,0 +1,149 @@
+/*
+ * Savitri SEO — análise de conteúdo no editor.
+ * Arquivo próprio para poder ser enviado sozinho, sem tocar no CSS do painel.
+ * Cobre a nota por página (aba de análise) e o metabox do editor.
+ */
+
+/* ---------- nota por conteúdo ---------- */
+
+.sv-col-nota {
+	width: 1%;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.sv-nota {
+	display: inline-block;
+	min-width: 40px;
+	padding: 4px 9px;
+	border-radius: 999px;
+	font-size: 12.5px;
+	font-weight: 700;
+	line-height: 1.5;
+	text-align: center;
+}
+
+.sv-nota--boa { background: var(--sv-green-soft); color: var(--sv-green); }
+.sv-nota--media { background: var(--sv-amber-soft); color: var(--sv-amber); }
+.sv-nota--ruim { background: var(--sv-red-soft); color: var(--sv-red); }
+
+.sv-faltas {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sv-faltas li {
+	position: relative;
+	margin: 0 0 3px;
+	padding-left: 13px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: var(--sv-ink);
+}
+
+.sv-faltas li:last-child { margin-bottom: 0; }
+
+.sv-faltas li::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 6px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: #e0a416;
+}
+
+.sv-table--analise td { vertical-align: top; }
+.sv-table--analise .sv-col-actions { padding-left: 8px; }
+
+/* ---------- metabox do editor ---------- */
+
+.sv-an {
+	margin: 0;
+	padding: 2px 0 4px;
+}
+
+.sv-an__top {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	border-left: 3px solid #c3cedb;
+	border-radius: 8px;
+	background: #f8fafd;
+}
+
+.sv-an__top--boa { border-left-color: #12a15a; }
+.sv-an__top--media { border-left-color: #e0a416; }
+.sv-an__top--ruim { border-left-color: #b3261e; }
+
+.sv-an__num {
+	flex: 0 0 auto;
+	font-size: 24px;
+	line-height: 1;
+	font-weight: 700;
+	color: #0d1b2b;
+}
+
+.sv-an__num small {
+	margin-left: 1px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #5b6b7c;
+}
+
+.sv-an__top--boa .sv-an__num { color: #0f8a4d; }
+.sv-an__top--media .sv-an__num { color: #a06b00; }
+.sv-an__top--ruim .sv-an__num { color: #b3261e; }
+
+.sv-an__text strong {
+	display: block;
+	font-size: 13px;
+	color: #0d1b2b;
+}
+
+.sv-an__sub {
+	display: block;
+	margin-top: 1px;
+	font-size: 12px;
+	color: #5b6b7c;
+}
+
+.sv-an__list {
+	margin: 10px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sv-an__list li {
+	position: relative;
+	margin: 0 0 4px;
+	padding-left: 14px;
+	font-size: 12.5px;
+	line-height: 1.45;
+	color: #0d141a;
+}
+
+.sv-an__list li:last-child { margin-bottom: 0; }
+
+.sv-an__list li::before {
+	content: "";
+	position: absolute;
+	left: 1px;
+	top: 6px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: #e0a416;
+}
+
+.sv-an__list--aviso li { color: #5b6b7c; }
+.sv-an__list--aviso li::before { background: #b6c1cf; }
+
+.sv-an__ok {
+	margin: 10px 0 0;
+	font-size: 12.5px;
+	color: #0f8a4d;
+}

@@ -1649,7 +1649,7 @@ $GLOBALS['wpdb']->linhas = array();
 
 secao( 'Arquivos do plugin' );
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css', 'includes/class-sv-seo-analysis.php', 'includes/class-sv-seo-llms.php', 'includes/class-sv-seo-404.php' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css', 'assets/admin-analise.css', 'includes/class-sv-seo-analysis.php', 'includes/class-sv-seo-llms.php', 'includes/class-sv-seo-404.php' ) as $arq ) {
 	ok( is_readable( SV_SEO_DIR . $arq ), "existe: {$arq}" );
 }
 
@@ -2046,21 +2046,33 @@ $pos_bom = strpos( $html, 'Como preparar a empresa para a venda' );
 $pos_curto = strpos( $html, 'Contato' );
 ok( $pos_curto < $pos_bom, 'a pior nota aparece antes na fila' );
 
-ob_start();
-SV_Seo_Meta::render_analise( $bom_post );
-$mb = ob_get_clean();
-ok( false !== strpos( $mb, 'sv-seo-nota' ), 'o metabox mostra a nota' );
-ok( false !== strpos( $mb, '/100' ), 'o metabox mostra a escala' );
-ok( false !== strpos( $mb, 'Leitura' ), 'o metabox mostra a leitura' );
+// O módulo registra o próprio metabox e carrega o próprio CSS: sobe sozinho
+// para o site, sem depender de uma versão nova do painel.
+$GLOBALS['__metaboxes'] = array();
+SV_Seo_Analysis::registrar_metabox();
+$ids = array_map( function ( $m ) { return $m[0]; }, (array) $GLOBALS['__metaboxes'] );
+ok( in_array( 'sv-seo-analise', $ids, true ), 'o módulo registra o metabox da análise' );
+igual( 2, count( $ids ), 'metabox nos dois tipos públicos (post e page)' );
 
 ob_start();
-SV_Seo_Meta::render_analise( $curto_post );
+SV_Seo_Analysis::render_metabox( $bom_post );
+$mb = ob_get_clean();
+ok( false !== strpos( $mb, 'sv-an__num' ), 'o metabox mostra a nota' );
+ok( false !== strpos( $mb, '/100' ), 'o metabox mostra a escala' );
+ok( false !== strpos( $mb, 'Leitura' ), 'o metabox mostra a leitura' );
+ok( false !== strpos( $mb, 'Nada a ajustar' ), 'conteúdo completo diz que está pronto' );
+
+ob_start();
+SV_Seo_Analysis::render_metabox( $curto_post );
 $mb = ob_get_clean();
 ok( false !== strpos( $mb, 'Texto curto' ), 'texto curto é explicado, não escondido' );
 
 $GLOBALS['__styles'] = array();
-SV_Seo_Admin::assets( 'post.php' );
-igual( 1, count( $GLOBALS['__styles'] ), 'o CSS vai também para o editor (metabox)' );
+SV_Seo_Analysis::assets( 'edit.php' );
+igual( 0, count( $GLOBALS['__styles'] ), 'fora do editor, o módulo não carrega CSS' );
+SV_Seo_Analysis::assets( 'post.php' );
+igual( 1, count( $GLOBALS['__styles'] ), 'no editor o módulo carrega o próprio CSS' );
+ok( false !== strpos( $GLOBALS['__styles'][0][1], 'assets/admin-analise.css' ), 'CSS próprio do módulo' );
 
 $GLOBALS['__get_posts'] = array();
 delete_post_meta( 801, '_svseo_desc' );

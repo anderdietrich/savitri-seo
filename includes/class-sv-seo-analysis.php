@@ -53,16 +53,164 @@ class SV_Seo_Analysis {
 		'residuo'      => array( 'Título sem resíduo de cópia', 1 ),
 	);
 
+	/** Nome do metabox no editor. */
+	const METABOX = 'sv-seo-analise';
+
 	/**
 	 * Registra os hooks.
 	 *
-	 * Não há hook: a análise é chamada pelo painel e pelo metabox na hora de
-	 * desenhar a tela. Fica o método para manter o mesmo desenho dos outros
-	 * módulos, e para o dia em que houver algo a agendar.
+	 * O módulo se apresenta sozinho: registra o próprio metabox e carrega a
+	 * própria folha de estilo. Assim ele entra no site sem depender de uma
+	 * versão nova do painel — e um erro aqui não derruba a tela do plugin.
 	 *
 	 * @return void
 	 */
-	public static function init() {}
+	public static function init() {
+		add_action( 'add_meta_boxes', array( __CLASS__, 'registrar_metabox' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+	}
+
+	/**
+	 * Telas que recebem a folha de estilo deste módulo.
+	 *
+	 * @return array
+	 */
+	public static function telas() {
+		return array(
+			'post.php',
+			'post-new.php',
+			'savitri_page_sv-seo',
+			'toplevel_page_sv-seo',
+			'admin_page_sv-seo',
+		);
+	}
+
+	/**
+	 * Registra o metabox da análise no editor.
+	 *
+	 * Vai no contexto "normal" e logo abaixo do metabox de campos: a nota é
+	 * o resumo do que os campos precisam ter.
+	 *
+	 * @return void
+	 */
+	public static function registrar_metabox() {
+		$tipos = get_post_types( array( 'public' => true ), 'names' );
+
+		if ( ! is_array( $tipos ) ) {
+			return;
+		}
+
+		foreach ( $tipos as $tipo ) {
+			if ( 'attachment' === $tipo ) {
+				continue;
+			}
+
+			add_meta_box(
+				self::METABOX,
+				__( 'Savitri SEO — análise', 'savitri-seo' ),
+				array( __CLASS__, 'render_metabox' ),
+				$tipo,
+				'normal',
+				'default'
+			);
+		}
+	}
+
+	/**
+	 * Folha de estilo do metabox.
+	 *
+	 * Arquivo próprio (assets/admin-analise.css) para poder subir sozinho,
+	 * sem tocar no CSS do painel.
+	 *
+	 * @param string $hook Tela atual.
+	 * @return void
+	 */
+	public static function assets( $hook ) {
+		if ( ! in_array( $hook, self::telas(), true ) ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'sv-seo-analise',
+			SV_SEO_URL . 'assets/admin-analise.css',
+			array(),
+			( defined( 'SV_SEO_VERSION' ) ? SV_SEO_VERSION : '1' )
+		);
+	}
+
+	/**
+	 * Desenha o metabox: nota, leitura e o que falta.
+	 *
+	 * @param WP_Post $post Post em edição.
+	 * @return void
+	 */
+	public static function render_metabox( $post ) {
+		$analise = self::analisar( $post );
+		$nota    = (int) $analise['nota'];
+		$faixa   = self::faixa( $nota );
+		$leitura = $analise['legibilidade'];
+
+		echo '<div class="sv-an">';
+
+		echo '<div class="sv-an__top sv-an__top--' . esc_attr( $faixa ) . '">';
+		echo '<span class="sv-an__num">' . esc_html( (string) $nota ) . '<small>/100</small></span>';
+		echo '<div class="sv-an__text">';
+		echo '<strong>' . esc_html( self::titulo_nota( $nota ) ) . '</strong>';
+
+		if ( (int) $leitura['palavras'] >= self::PALAVRAS_LEGIBILIDADE ) {
+			printf(
+				'<span class="sv-an__sub">%s</span>',
+				esc_html(
+					sprintf(
+						/* translators: 1: índice, 2: faixa, 3: palavras por frase */
+						__( 'Leitura %1$s (%2$s), %3$s palavras por frase, %4$s palavras no texto.', 'savitri-seo' ),
+						self::numero( $leitura['indice'] ),
+						self::rotulo_leitura( $leitura['faixa'] ),
+						self::numero( $leitura['asl'] ),
+						(string) (int) $leitura['palavras']
+					)
+				)
+			);
+		} else {
+			printf(
+				'<span class="sv-an__sub">%s</span>',
+				esc_html(
+					sprintf(
+						/* translators: %d: palavras no texto */
+						__( 'Texto curto (%d palavras): a leitura só é medida a partir de %d.', 'savitri-seo' ),
+						(int) $leitura['palavras'],
+						self::PALAVRAS_LEGIBILIDADE
+					)
+				)
+			);
+		}
+
+		echo '</div></div>';
+
+		if ( ! empty( $analise['faltas'] ) ) {
+			echo '<ul class="sv-an__list">';
+
+			foreach ( $analise['faltas'] as $falta ) {
+				echo '<li>' . esc_html( $falta ) . '</li>';
+			}
+
+			echo '</ul>';
+		} else {
+			echo '<p class="sv-an__ok">' . esc_html__( 'Nada a ajustar neste conteúdo.', 'savitri-seo' ) . '</p>';
+		}
+
+		if ( ! empty( $analise['avisos'] ) ) {
+			echo '<ul class="sv-an__list sv-an__list--aviso">';
+
+			foreach ( $analise['avisos'] as $aviso ) {
+				echo '<li>' . esc_html( $aviso ) . '</li>';
+			}
+
+			echo '</ul>';
+		}
+
+		echo '</div>';
+	}
 
 	// ------------------------------------------------------------- legibilidade
 
@@ -321,6 +469,130 @@ class SV_Seo_Analysis {
 		);
 
 		return isset( $rotulos[ $faixa ] ) ? $rotulos[ $faixa ] : '';
+	}
+
+	/**
+	 * Aba "Análise por página": a nota de cada conteúdo e o que fazer.
+	 *
+	 * A ordenação é por nota, do pior para o melhor: a tela é uma fila de
+	 * trabalho, não um relatório de vaidade. Conteúdo em noindex fica no fim,
+	 * porque tirá-lo do Google foi decisão, não descuido.
+	 *
+	 * @return void
+	 */
+	public static function painel() {
+		$posts = self::conteudos();
+
+		$linhas = array();
+
+		foreach ( $posts as $post ) {
+			$analise = SV_Seo_Analysis::analisar( $post );
+
+			$linhas[] = array(
+				'post'    => $post,
+				'id'      => (int) $post->ID,
+				'titulo'  => (string) $post->post_title,
+				'tipo'    => (string) $post->post_type,
+				'nota'    => (int) $analise['nota'],
+				'faltas'  => $analise['faltas'],
+				'leitura' => $analise['legibilidade'],
+				'noindex' => (bool) $analise['noindex'],
+			);
+		}
+
+		usort(
+			$linhas,
+			function ( $a, $b ) {
+				if ( $a['noindex'] !== $b['noindex'] ) {
+					return $a['noindex'] ? 1 : -1;
+				}
+
+				return $a['nota'] <=> $b['nota'];
+			}
+		);
+
+		$soma  = 0;
+		$media = 0;
+
+		foreach ( $linhas as $linha ) {
+			$soma += $linha['nota'];
+		}
+
+		if ( ! empty( $linhas ) ) {
+			$media = (int) round( $soma / count( $linhas ) );
+		}
+		?>
+		<section class="sv-score sv-score--<?php echo esc_attr( SV_Seo_Analysis::faixa( $media ) ); ?>">
+			<div class="sv-score__num">
+				<span><?php echo esc_html( (string) $media ); ?></span>
+				<small>/100</small>
+			</div>
+			<div class="sv-score__text">
+				<h2><?php echo esc_html( 'Média das ' . number_format_i18n( count( $linhas ) ) . ' páginas' ); ?></h2>
+				<p><?php esc_html_e( 'A nota olha título, descrição, tamanho do texto e facilidade de leitura. Comece pela primeira da lista: é a que mais precisa.', 'savitri-seo' ); ?></p>
+			</div>
+		</section>
+
+		<section class="sv-card" style="margin-top:18px">
+			<div class="sv-card__head">
+				<div>
+					<h2 class="sv-card__title"><?php esc_html_e( 'Página por página', 'savitri-seo' ); ?></h2>
+					<p class="sv-card__hint"><?php esc_html_e( 'Da pior nota para a melhor. O que fazer está escrito ao lado de cada uma.', 'savitri-seo' ); ?></p>
+				</div>
+			</div>
+			<?php if ( empty( $linhas ) ) : ?>
+				<div class="sv-card__body">
+					<p class="sv-empty"><?php esc_html_e( 'Nenhum conteúdo publicado ainda.', 'savitri-seo' ); ?></p>
+				</div>
+			<?php else : ?>
+				<table class="sv-table sv-table--analise">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Conteúdo', 'savitri-seo' ); ?></th>
+							<th class="sv-col-nota"><?php esc_html_e( 'Nota', 'savitri-seo' ); ?></th>
+							<th><?php esc_html_e( 'O que fazer', 'savitri-seo' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $linhas as $linha ) : ?>
+							<tr>
+								<td>
+									<span class="sv-name"><?php echo esc_html( $linha['titulo'] ); ?></span>
+									<span class="sv-sub">
+										<?php echo esc_html( 'page' === $linha['tipo'] ? 'Página' : 'Post' ); ?>
+										<?php if ( $linha['noindex'] ) : ?>
+											· <?php esc_html_e( 'fora do Google', 'savitri-seo' ); ?>
+										<?php endif; ?>
+									</span>
+								</td>
+								<td class="sv-col-nota">
+									<span class="sv-nota sv-nota--<?php echo esc_attr( SV_Seo_Analysis::faixa( $linha['nota'] ) ); ?>">
+										<?php echo esc_html( (string) $linha['nota'] ); ?>
+									</span>
+								</td>
+								<td>
+									<?php if ( empty( $linha['faltas'] ) ) : ?>
+										<span class="sv-tag sv-tag--ok"><?php esc_html_e( 'Nada a ajustar', 'savitri-seo' ); ?></span>
+									<?php else : ?>
+										<ul class="sv-faltas">
+											<?php foreach ( $linha['faltas'] as $falta ) : ?>
+												<li><?php echo esc_html( $falta ); ?></li>
+											<?php endforeach; ?>
+										</ul>
+									<?php endif; ?>
+								</td>
+								<td class="sv-col-actions">
+									<a class="sv-link" href="<?php echo esc_url( (string) get_edit_post_link( $linha['id'] ) ); ?>">
+										<?php esc_html_e( 'Abrir', 'savitri-seo' ); ?>
+									</a>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+		</section>
+		<?php
 	}
 
 	// ------------------------------------------------------------------ texto
