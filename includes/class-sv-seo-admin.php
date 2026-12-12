@@ -83,6 +83,14 @@ class SV_Seo_Admin {
 			array(),
 			SV_SEO_VERSION
 		);
+
+		wp_enqueue_script(
+			'sv-seo-notices',
+			SV_SEO_URL . 'assets/notices.js',
+			array(),
+			SV_SEO_VERSION,
+			true
+		);
 	}
 
 	// ------------------------------------------------------------ diagnóstico
@@ -467,6 +475,9 @@ class SV_Seo_Admin {
 
 		self::render_hero( $aba, $resumo );
 
+		sv_seo_render_captured_notices();
+		sv_seo_render_page_notices( isset( $_GET['sv_seo_notice'] ) ? sanitize_key( wp_unslash( $_GET['sv_seo_notice'] ) ) : '' );
+
 		echo '<nav class="sv-tabs" aria-label="Seções do Savitri SEO">';
 
 		foreach ( self::abas() as $chave => $rotulo ) {
@@ -561,6 +572,7 @@ class SV_Seo_Admin {
 					);
 					?>
 				</span>
+				<?php sv_seo_render_version_pill(); ?>
 				<a class="sv-hero__btn<?php echo 'config' === $aba ? ' sv-hero__btn--ghost' : ''; ?>" href="<?php echo esc_url( self::url( array( 'aba' => 'config' ) ) ); ?>">
 					<?php esc_html_e( 'Configurações', 'savitri-seo' ); ?>
 				</a>

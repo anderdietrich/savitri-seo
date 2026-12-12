@@ -3,7 +3,7 @@
  * Plugin Name:       Savitri SEO
  * Plugin URI:        https://savitribc.com.br
  * Description:       SEO para as páginas e posts do site: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
- * Version:           0.11.0
+ * Version:           0.11.1
  * Requires at least: 6.5
  * Requires PHP:      8.0
  * Author:            Savitri Business Consulting
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SV_SEO_VERSION', '0.11.0' );
+define( 'SV_SEO_VERSION', '0.11.1' );
 define( 'SV_SEO_FILE', __FILE__ );
 define( 'SV_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SV_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -38,6 +38,7 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
 // Atualização pelo GitHub (repositório público anderdietrich/savitri-seo).
 require_once SV_SEO_DIR . 'includes/class-savitri-seo-update.php';
+require_once SV_SEO_DIR . 'includes/class-savitri-seo-notices.php';
 
 /**
  * Roda na ativação do plugin.

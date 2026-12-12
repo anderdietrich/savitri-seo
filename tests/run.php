@@ -1,4 +1,22 @@
 <?php
+if ( ! class_exists( 'WP_Error' ) ) {
+	class WP_Error {
+		private $c; private $m;
+		public function __construct( $c = '', $m = '' ) { $this->c = $c; $this->m = $m; }
+		public function get_error_code() { return $this->c; }
+		public function get_error_message() { return $this->m; }
+	}
+}
+
+
+/* --- stubs exigidos pelo updater/avisos (nenhuma chamada de rede nos testes) --- */
+function wp_remote_get( $url, $args = array() ) {
+	return array( 'code' => 404, 'body' => '{}' );
+}
+function wp_enqueue_script( $a = '', $b = '', $c = array(), $d = '', $e = false ) { return true; }
+function get_current_screen() { return null; }
+function wp_kses_post( $t ) { return (string) $t; }
+
 /**
  * Testes do savitri-seo, sem WordPress.
  *
@@ -301,7 +319,7 @@ function _n( $single, $plural, $n, $d = '' ) {
 	return ( 1 === (int) $n ) ? $single : $plural;
 }
 
-function is_wp_error( $v ) { return false; }
+function is_wp_error( $v ) { return $v instanceof WP_Error; }
 function has_post_thumbnail( $post ) { return false; }
 function get_the_post_thumbnail_url( $post, $tam = '' ) { return ''; }
 function wp_get_attachment_image_url( $id, $tam = '' ) { return 'https://savitribc.test/img-' . $id . '.jpg'; }
@@ -725,6 +743,8 @@ require_once SV_SEO_DIR . 'includes/class-sv-seo-links.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-gsc-painel.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-menu.php';
+require_once SV_SEO_DIR . 'includes/class-savitri-seo-update.php';
+require_once SV_SEO_DIR . 'includes/class-savitri-seo-notices.php';
 require_once SV_SEO_DIR . 'includes/class-sv-seo-admin.php';
 
 // ------------------------------------------------------------------- os testes
@@ -1741,7 +1761,7 @@ $GLOBALS['wpdb']->linhas = array();
 
 secao( 'Arquivos do plugin' );
 
-foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css', 'assets/admin-analise.css', 'includes/class-sv-seo-analysis.php', 'includes/class-sv-seo-llms.php', 'includes/class-sv-seo-404.php' ) as $arq ) {
+foreach ( array( 'savitri-seo.php', 'includes/class-sv-seo-settings.php', 'includes/class-sv-seo-meta.php', 'includes/class-sv-seo-head.php', 'includes/class-sv-seo-schema.php', 'includes/class-sv-seo-menu.php', 'includes/class-sv-seo-admin.php', 'includes/class-sv-seo-sitemap.php', 'includes/class-sv-seo-redirects.php', 'assets/admin-redir.css', 'assets/admin.css', 'assets/admin-analise.css', 'assets/notices.js', 'includes/class-savitri-seo-update.php', 'includes/class-savitri-seo-notices.php', 'includes/class-sv-seo-analysis.php', 'includes/class-sv-seo-llms.php', 'includes/class-sv-seo-404.php', 'includes/class-savitri-seo-update.php', 'includes/class-savitri-seo-notices.php' ) as $arq ) {
 	ok( is_readable( SV_SEO_DIR . $arq ), "existe: {$arq}" );
 }
 
