@@ -32,6 +32,9 @@ Recursos:
 
 == Changelog ==
 
+= 0.11.3 =
+* Correção: o reordenamento do menu Savitri tirava do registro a tela de configurações do Savitri Leads, e ela passava a responder "The requested page does not exist." para o próprio administrador. O item volta a ficar registrado e continua fora da vista pelo CSS do Leads.
+
 = 0.11.1 =
 * Avisos do painel no mesmo desenho do Bridge: os recados de outros plugins (cache, atualizações) sobem para o topo da tela, com X para fechar.
 * Pílula de versão no cabeçalho: "Atualizado" / "Atualização pendente" / "Sem verificação" e o botão de verificar agora.

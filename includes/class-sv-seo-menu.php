@@ -98,8 +98,14 @@ class SV_Seo_Menu {
 		foreach ( $submenu[ self::PAI ] as $item ) {
 			$slug = isset( $item[2] ) ? $item[2] : '';
 
-			// Descarta o item do próprio pai e o de configurações do Leads.
-			if ( self::PAI === $slug || 'sv-leads-settings' === $slug ) {
+			// Descarta só o item do próprio pai.
+			//
+			// A tela de configurações do Leads NÃO pode sair daqui: o WordPress
+			// só autoriza abrir uma página de plugin se o slug estiver no
+			// $submenu — fora dele, até o administrador leva "The requested
+			// page does not exist." Ela some da vista pelo CSS do próprio
+			// Leads, que é só apresentação.
+			if ( self::PAI === $slug ) {
 				continue;
 			}
 

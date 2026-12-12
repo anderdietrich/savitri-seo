@@ -1266,8 +1266,12 @@ $GLOBALS['submenu']['savitri'] = array(
 SV_Seo_Menu::ajustar();
 $slugs = array_map( function ( $i ) { return $i[2]; }, $GLOBALS['submenu']['savitri'] );
 
-igual( array( 'sv-leads', 'sv-access', 'sv-bridge', 'sv-seo' ), $slugs, 'ordem correta e sem duplicata do pai' );
-ok( ! in_array( 'sv-leads-settings', $slugs, true ), 'configurações do Leads fora do menu' );
+igual( array( 'sv-leads', 'sv-access', 'sv-bridge', 'sv-seo', 'sv-leads-settings' ), $slugs, 'ordem correta e sem duplicata do pai' );
+// A tela de configurações do Leads PRECISA continuar no $submenu: é o que
+// autoriza a URL a abrir. Tirá-la daqui fazia o próprio administrador levar
+// "The requested page does not exist." Quem a esconde da vista é o CSS do
+// Leads.
+ok( in_array( 'sv-leads-settings', $slugs, true ), 'configurações do Leads seguem registradas no submenu' );
 
 secao( 'Painel: resíduo no título' );
 
