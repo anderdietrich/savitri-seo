@@ -773,6 +773,38 @@
 .sv-dot--muted { background: #b6c1cf; }
 
 
+/* ---------- aviso de resultado (.sv-notice) ----------
+   Fica no admin.css, que carrega em TODAS as abas: antes vivia só no
+   admin-analise.css e no admin-redir.css, então na aba Search Console (e na de
+   404) o texto saía sem fundo, sem barra e sem margem. */
+.sv-notice {
+	margin: 0 0 12px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	border-left: 4px solid var(--sv-blue);
+	background: #eef5ff;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--sv-ink);
+	box-shadow: 0 1px 2px rgba(13, 27, 43, 0.04);
+}
+
+.sv-notice--ok {
+	border-left-color: var(--sv-green);
+	background: var(--sv-green-soft);
+	color: #0b5c34;
+}
+
+.sv-notice--erro {
+	border-left-color: var(--sv-red);
+	background: var(--sv-red-soft);
+	color: #8c1d18;
+}
+
+.sv-notice p:last-child {
+	margin-bottom: 0;
+}
+
 /* ---------- status de versão (mesmo desenho do Bridge) ---------- */
 
 .sv-pill--unknown {

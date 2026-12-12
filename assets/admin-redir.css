@@ -39,29 +39,7 @@
 	color: #b3261e;
 }
 
-/* ---------- aviso de resultado ---------- */
-
-.sv-notice {
-	margin: 0 0 14px;
-	padding: 10px 14px;
-	border-radius: 10px;
-	border-left: 4px solid var(--sv-blue);
-	background: #eef5ff;
-	font-size: 13px;
-	color: var(--sv-ink);
-}
-
-.sv-notice--ok {
-	border-left-color: #12a15a;
-	background: var(--sv-green-soft);
-	color: #0b5c34;
-}
-
-.sv-notice--erro {
-	border-left-color: var(--sv-red);
-	background: #fdecea;
-	color: #8c1d18;
-}
+/* .sv-notice mora no admin.css (carrega em todas as abas). */
 
 .sv-form--tight .sv-field {
 	margin-bottom: 12px;

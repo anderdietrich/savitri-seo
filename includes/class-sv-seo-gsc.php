@@ -458,13 +458,27 @@ class SV_Seo_Gsc {
 	public static function mensagem_http( $code, $body ) {
 		$dados = json_decode( (string) $body, true );
 		$api   = '';
+		$motivo = '';
 
-		if ( is_array( $dados ) && isset( $dados['error'] ) && is_array( $dados['error'] ) ) {
-			$api = isset( $dados['error']['message'] ) ? (string) $dados['error']['message'] : '';
+		if ( is_array( $dados ) && isset( $dados['error'] ) ) {
+			if ( is_array( $dados['error'] ) ) {
+				$api = isset( $dados['error']['message'] ) ? (string) $dados['error']['message'] : '';
+			} else {
+				// O endpoint de token responde {"error":"invalid_grant","error_description":"..."}
+				$api    = (string) $dados['error'];
+				$motivo = isset( $dados['error_description'] ) ? (string) $dados['error_description'] : '';
+			}
+		}
+
+		// invalid_grant no token quer dizer uma coisa só: a autorização morreu.
+		// Antes isso caía na frase genérica de "propriedade em formato diferente",
+		// que mandava procurar o problema no lugar errado.
+		if ( 'invalid_grant' === $api || false !== stripos( $motivo, 'expired or revoked' ) ) {
+			return 'A autorização do Search Console expirou ou foi revogada. Clique em Conectar de novo e refaça o acesso à conta do Google.';
 		}
 
 		if ( 400 === $code ) {
-			$base = 'O Google recusou o pedido (400). Normalmente é a propriedade escrita em formato diferente do cadastrado.';
+			$base = 'O Google recusou o pedido (400). Se for na consulta de dados, confira a propriedade escolhida.';
 		} elseif ( 401 === $code ) {
 			$base = 'A autorização expirou ou foi revogada (401). Clique em Conectar de novo.';
 		} elseif ( 403 === $code ) {
