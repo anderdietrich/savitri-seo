@@ -32,6 +32,9 @@ Recursos:
 
 == Changelog ==
 
+= 0.11.5 =
+* Correção da conexão com o Google: o "state" do OAuth ficava num transient e, neste servidor, o cache de objeto do LiteSpeed não o guarda de uma requisição para outra — o retorno do Google era sempre recusado com "A sessão de conexão expirou ou não é a mesma." Agora ele mora numa option, que atravessa a ida e a volta. Teste travando o caso.
+
 = 0.11.4 =
 * O aviso de resultado (.sv-notice) passou para o admin.css, que carrega em todas as abas: na aba Search Console e na de 404 ele aparecia sem fundo, sem barra e sem margem.
 * Mensagem certa quando a autorização do Google morre: o refresh token revogado (invalid_grant) caía na frase de "propriedade em formato diferente" e mandava procurar o problema no lugar errado.

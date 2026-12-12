@@ -2783,6 +2783,24 @@ ok( SV_Seo_Gsc::estado_valido( $estado ), 'state que voltou é aceito' );
 ok( ! SV_Seo_Gsc::estado_valido( $estado ), 'o mesmo state não vale duas vezes' );
 ok( ! SV_Seo_Gsc::estado_valido( 'outro' ), 'state desconhecido é recusado' );
 
+// O state PRECISA sobreviver entre requisições. Neste servidor o cache de
+// objeto do LiteSpeed não guarda transient de uma requisição para outra
+// (medido: set_transient -> get_transient na requisição seguinte devolve
+// false), então ele mora numa option. Este teste trava a regressão.
+$estado = SV_Seo_Gsc::criar_estado();
+igual( $estado, get_option( SV_Seo_Gsc::OPCAO_ESTADO ), 'state fica gravado numa option, não num transient' );
+ok( false === get_transient( SV_Seo_Gsc::TRANSIENT_STATE ), 'nenhum transient é usado para o state' );
+ok( get_option( SV_Seo_Gsc::OPCAO_ESTADO_EXPIRA ) > time(), 'a option traz a hora de expiração' );
+
+ok( SV_Seo_Gsc::estado_valido( $estado ), 'state que voltou é aceito' );
+ok( '' === (string) get_option( SV_Seo_Gsc::OPCAO_ESTADO, '' ), 'a option some depois do uso' );
+ok( '' === (string) get_option( SV_Seo_Gsc::OPCAO_ESTADO_EXPIRA, '' ), 'a expiração some junto' );
+
+// Expirado não vale.
+update_option( SV_Seo_Gsc::OPCAO_ESTADO, 'velho', false );
+update_option( SV_Seo_Gsc::OPCAO_ESTADO_EXPIRA, time() - 10, false );
+ok( ! SV_Seo_Gsc::estado_valido( 'velho' ), 'state expirado é recusado' );
+
 secao( 'Search Console: aba no painel' );
 
 $_GET = array();

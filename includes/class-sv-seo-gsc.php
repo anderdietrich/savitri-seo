@@ -36,6 +36,15 @@ class SV_Seo_Gsc {
 	/** Transient do "state" do OAuth (proteção contra CSRF). */
 	const TRANSIENT_STATE = 'sv_seo_gsc_state';
 
+	/**
+	 * Options do "state" do OAuth.
+	 *
+	 * Option, não transient: o cache de objeto deste servidor não sobrevive
+	 * entre requisições, e o state precisa atravessar a ida e a volta ao Google.
+	 */
+	const OPCAO_ESTADO        = 'sv_seo_gsc_estado';
+	const OPCAO_ESTADO_EXPIRA = 'sv_seo_gsc_estado_expira';
+
 	/** Capability exigida. */
 	const CAP = 'manage_options';
 
@@ -324,14 +333,35 @@ class SV_Seo_Gsc {
 	/**
 	 * Cria e guarda o "state" do OAuth.
 	 *
+	 * Não usa transient de propósito: neste servidor o cache de objeto do
+	 * LiteSpeed não persiste entre requisições (o `_transient_*` some do banco
+	 * e o `get_transient()` devolve false na requisição seguinte), e o
+	 * "state" precisa exatamente atravessar a ida e a volta ao Google. Uma
+	 * option comum sobrevive — foi medida, não suposta.
+	 *
+	 * Guarda o valor e a hora de expiração em duas options; a limpeza é feita
+	 * na leitura, sem cron.
+	 *
 	 * @return string
 	 */
 	public static function criar_estado() {
 		$estado = 'sv' . strtolower( wp_generate_password( 24, false, false ) );
 
-		set_transient( self::TRANSIENT_STATE, $estado, 600 );
+		self::gravar_estado( $estado, time() + 600 );
 
 		return $estado;
+	}
+
+	/**
+	 * Grava o estado numa option (sobrevive ao cache de objeto).
+	 *
+	 * @param string $estado Valor.
+	 * @param int    $expira Quando expira (timestamp).
+	 * @return void
+	 */
+	private static function gravar_estado( $estado, $expira ) {
+		update_option( self::OPCAO_ESTADO, (string) $estado, false );
+		update_option( self::OPCAO_ESTADO_EXPIRA, (int) $expira, false );
 	}
 
 	/**
@@ -341,15 +371,22 @@ class SV_Seo_Gsc {
 	 * @return bool
 	 */
 	public static function estado_valido( $recebido ) {
-		$guardado = get_transient( self::TRANSIENT_STATE );
+		$guardado = (string) get_option( self::OPCAO_ESTADO, '' );
+		$expira   = (int) get_option( self::OPCAO_ESTADO_EXPIRA, 0 );
 
-		delete_transient( self::TRANSIENT_STATE );
+		// Uso único: some daqui, dê certo ou não.
+		delete_option( self::OPCAO_ESTADO );
+		delete_option( self::OPCAO_ESTADO_EXPIRA );
 
-		if ( '' === (string) $recebido || '' === (string) $guardado ) {
+		if ( '' === (string) $recebido || '' === $guardado ) {
 			return false;
 		}
 
-		return hash_equals( (string) $guardado, (string) $recebido );
+		if ( $expira > 0 && $expira < time() ) {
+			return false;
+		}
+
+		return hash_equals( $guardado, (string) $recebido );
 	}
 
 	/**
