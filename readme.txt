@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.0
+Stable tag: 0.11.0
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
@@ -31,6 +31,9 @@ Recursos:
 3. Acesse Savitri > SEO no painel.
 
 == Changelog ==
+
+= 0.11.0 =
+* Atualização automática pelo GitHub: o painel passa a avisar quando sai versão nova, com o changelog e o botão de atualizar.
 
 = 0.10.0 =
 * Aba "Search Console": cliques, impressões, CTR e posição média por consulta, página, dispositivo e país (Search Analytics)
