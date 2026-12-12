@@ -524,9 +524,10 @@ class SV_Seo_404 {
 		);
 		?>
 		<?php if ( isset( $avisos[ $msg ] ) ) : ?>
-			<div class="sv-notice sv-notice--<?php echo esc_attr( $avisos[ $msg ][0] ); ?>">
-				<?php echo esc_html( $avisos[ $msg ][1] ); ?>
-			</div>
+			<?php
+			// Mesma caixa de aviso do resto do painel, com o X para fechar.
+			sv_seo_render_alert( 'erro' === $avisos[ $msg ][0] ? 'error' : 'ok', $avisos[ $msg ][1] );
+			?>
 		<?php endif; ?>
 
 		<section class="sv-card">

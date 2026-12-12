@@ -32,6 +32,9 @@ Recursos:
 
 == Changelog ==
 
+= 0.11.6 =
+* Todos os avisos do painel passaram a usar o mesmo componente (.sv-alert), com a bolinha, o fundo e o X para fechar. Antes a aba de redirecionamentos, a de 404 e a de llms.txt imprimiam o .sv-notice em estilo próprio.
+
 = 0.11.5 =
 * Correção da conexão com o Google: o "state" do OAuth ficava num transient e, neste servidor, o cache de objeto do LiteSpeed não o guarda de uma requisição para outra — o retorno do Google era sempre recusado com "A sessão de conexão expirou ou não é a mesma." Agora ele mora numa option, que atravessa a ida e a volta. Teste travando o caso.
 

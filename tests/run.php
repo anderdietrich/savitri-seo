@@ -181,6 +181,7 @@ function esc_url_raw( $u ) {
 }
 function esc_textarea( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_html__( $t, $d = '' ) { return $t; }
+function esc_attr__( $t, $d = '' ) { return $t; }
 function esc_html_e( $t, $d = '' ) { echo $t; }
 function esc_attr_e( $t, $d = '' ) { echo $t; }
 function __( $t, $d = '' ) { return $t; }
@@ -1745,7 +1746,8 @@ ob_start();
 SV_Seo_Admin::render();
 $tab = ob_get_clean();
 $_GET = array();
-ok( false !== strpos( $tab, 'sv-notice--erro' ), 'resultado da gravação aparece como aviso' );
+ok( false !== strpos( $tab, 'sv-alert sv-alert--error' ), 'resultado da gravação aparece como aviso padrão' );
+ok( false !== strpos( $tab, 'sv-alert__close' ), 'o aviso tem o X para fechar' );
 
 secao( 'Redirecionamentos: sem tabela não quebra' );
 

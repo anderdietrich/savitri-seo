@@ -81,11 +81,8 @@ class SV_Seo_Gsc_Painel {
 			return;
 		}
 
-		printf(
-			'<div class="sv-notice sv-notice--%s">%s</div>',
-			esc_attr( $avisos[ $msg ][0] ),
-			esc_html( $avisos[ $msg ][1] )
-		);
+		// A função padrão do painel já imprime a caixa com a bolinha e o X.
+		sv_seo_render_alert( 'erro' === $avisos[ $msg ][0] ? 'error' : 'ok', $avisos[ $msg ][1] );
 	}
 
 	/**
@@ -252,11 +249,7 @@ class SV_Seo_Gsc_Painel {
 		}
 
 		if ( $falhou ) {
-			printf(
-				'<div class="sv-notice sv-notice--erro">%s %s</div>',
-				esc_html__( 'Não foi possível ler os dados do Search Console.', 'savitri-seo' ),
-				esc_html( $erro )
-			);
+			sv_seo_render_alert( 'error', __( 'Não foi possível ler os dados do Search Console.', 'savitri-seo' ) . ' ' . $erro );
 		}
 
 		$consultas = self::consultas();
@@ -564,7 +557,7 @@ class SV_Seo_Gsc_Painel {
 				</div>
 				<div class="sv-card__body">
 					<p class="sv-help"><code class="sv-code"><?php echo esc_html( $url ); ?></code></p>
-					<div class="sv-notice sv-notice--erro"><?php echo esc_html( isset( $r['erro'] ) ? $r['erro'] : '' ); ?></div>
+					<?php sv_seo_render_alert( 'error', isset( $r['erro'] ) ? $r['erro'] : '' ); ?>
 				</div>
 			</section>
 			<?php

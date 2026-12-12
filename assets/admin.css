@@ -773,36 +773,83 @@
 .sv-dot--muted { background: #b6c1cf; }
 
 
-/* ---------- aviso de resultado (.sv-notice) ----------
-   Fica no admin.css, que carrega em TODAS as abas: antes vivia só no
-   admin-analise.css e no admin-redir.css, então na aba Search Console (e na de
-   404) o texto saía sem fundo, sem barra e sem margem. */
-.sv-notice {
-	margin: 0 0 12px;
-	padding: 10px 14px;
-	border-radius: 10px;
-	border-left: 4px solid var(--sv-blue);
-	background: #eef5ff;
-	font-size: 13px;
+/* ---------- aviso de resultado ----------
+   UM desenho só no painel: a caixa do .sv-alert (fundo suave, borda, bolinha
+   à esquerda, X para fechar). O .sv-notice é o mesmo componente com outro
+   nome, que ficou das abas antigas — por isso ele entra na mesma regra, em vez
+   de ter um estilo próprio mais fino. Antes ele vivia só no admin-analise.css
+   e no admin-redir.css, e na aba Search Console (e na de 404) saía sem fundo,
+   sem barra e sem margem. */
+
+.sv-app .sv-alert,
+.sv-app .sv-notice {
+	display: block;
+	gap: 10px;
+	align-items: flex-start;
+	margin: 18px 0 0;
+	padding: 13px 44px 13px 34px;
+	border-radius: 12px;
+	border: 1px solid var(--sv-line);
+	background: var(--sv-white);
+	font-size: 13.5px;
 	line-height: 1.5;
 	color: var(--sv-ink);
 	box-shadow: 0 1px 2px rgba(13, 27, 43, 0.04);
+	position: relative;
 }
 
-.sv-notice--ok {
-	border-left-color: var(--sv-green);
+.sv-app .sv-alert::before,
+.sv-app .sv-notice::before {
+	content: "";
+	position: absolute;
+	left: 16px;
+	top: 19px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.sv-app .sv-alert--ok,
+.sv-app .sv-notice--ok {
+	color: var(--sv-green);
 	background: var(--sv-green-soft);
-	color: #0b5c34;
+	border-color: #c7e8d5;
 }
 
-.sv-notice--erro {
-	border-left-color: var(--sv-red);
+.sv-app .sv-alert--error,
+.sv-app .sv-notice--erro {
+	color: var(--sv-red);
 	background: var(--sv-red-soft);
-	color: #8c1d18;
+	border-color: #f6cfcb;
 }
 
-.sv-notice p:last-child {
-	margin-bottom: 0;
+.sv-app .sv-alert--warn,
+.sv-app .sv-notice--aviso {
+	color: var(--sv-amber);
+	background: var(--sv-amber-soft);
+	border-color: #f2ddb4;
+}
+
+.sv-app .sv-alert--info,
+.sv-app .sv-notice--info {
+	color: #1256b8;
+	background: #eaf1fd;
+	border-color: #c6d9f7;
+}
+
+.sv-app .sv-alert__body,
+.sv-app .sv-notice p {
+	flex: 1 1 auto;
+	min-width: 0;
+	color: inherit;
+	font-size: 13.5px;
+	margin: 0;
+}
+
+.sv-app .sv-alert p {
+	margin: 0;
+	color: inherit;
 }
 
 /* ---------- status de versão (mesmo desenho do Bridge) ---------- */

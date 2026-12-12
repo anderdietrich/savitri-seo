@@ -497,7 +497,7 @@ class SV_Seo_Admin {
 			if ( class_exists( 'SV_Seo_Analysis' ) ) {
 				SV_Seo_Analysis::painel();
 			} else {
-				echo '<div class="sv-notice sv-notice--erro">O módulo de análise ainda não foi enviado para o servidor.</div>';
+				sv_seo_render_alert( 'error', 'O módulo de análise ainda não foi enviado para o servidor.' );
 			}
 		} elseif ( 'links' === $aba ) {
 			// Mesma guarda da aba de análise: o arquivo do módulo pode ainda
@@ -505,7 +505,7 @@ class SV_Seo_Admin {
 			if ( class_exists( 'SV_Seo_Links' ) ) {
 				SV_Seo_Links::painel();
 			} else {
-				echo '<div class="sv-notice sv-notice--erro">O módulo de links internos ainda não foi enviado para o servidor.</div>';
+				sv_seo_render_alert( 'error', 'O módulo de links internos ainda não foi enviado para o servidor.' );
 			}
 		} elseif ( 'redirecionamentos' === $aba ) {
 			// Guarda de propósito: se o arquivo do módulo ainda não estiver no
@@ -514,19 +514,19 @@ class SV_Seo_Admin {
 			if ( class_exists( 'SV_Seo_Redirects' ) ) {
 				SV_Seo_Redirects::render();
 			} else {
-				echo '<div class="sv-notice sv-notice--erro">O módulo de redirecionamentos ainda não foi enviado para o servidor.</div>';
+				sv_seo_render_alert( 'error', 'O módulo de redirecionamentos ainda não foi enviado para o servidor.' );
 			}
 		} elseif ( '404' === $aba ) {
 			if ( class_exists( 'SV_Seo_404' ) ) {
 				SV_Seo_404::render();
 			} else {
-				echo '<div class="sv-notice sv-notice--erro">O módulo de registro de 404 ainda não foi enviado para o servidor.</div>';
+				sv_seo_render_alert( 'error', 'O módulo de registro de 404 ainda não foi enviado para o servidor.' );
 			}
 		} elseif ( 'search' === $aba ) {
 			if ( class_exists( 'SV_Seo_Gsc_Painel' ) ) {
 				SV_Seo_Gsc_Painel::painel();
 			} else {
-				echo '<div class="sv-notice sv-notice--erro">O módulo do Search Console ainda não foi enviado para o servidor.</div>';
+				sv_seo_render_alert( 'error', 'O módulo do Search Console ainda não foi enviado para o servidor.' );
 			}
 		} else {
 			self::render_visao( $resumo );
@@ -849,7 +849,7 @@ class SV_Seo_Admin {
 								// Arquivo físico na raiz ganha da rota: o WordPress
 								// nunca é chamado para essa URL. O botão renomeia
 								// o antigo para backup (nunca apaga) e libera a rota.
-								echo '<div class="sv-notice sv-notice--erro">' . esc_html__( 'Existe um arquivo llms.txt na raiz do site. Ele é servido direto pelo servidor e o plugin não consegue responder no lugar dele.', 'savitri-seo' ) . '</div>';
+								sv_seo_render_alert( 'error', __( 'Existe um arquivo llms.txt na raiz do site. Ele é servido direto pelo servidor e o plugin não consegue responder no lugar dele.', 'savitri-seo' ) );
 								printf(
 									'<p><a class="sv-btn sv-btn--quiet" href="%s">%s</a></p>',
 									esc_url( SV_Seo_Llms::url_assumir() ),
@@ -863,12 +863,11 @@ class SV_Seo_Admin {
 							if ( isset( $_GET['llms_assume'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 								$deu = '1' === sanitize_key( wp_unslash( $_GET['llms_assume'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-								printf(
-									'<div class="sv-notice %s">%s</div>',
-									$deu ? 'sv-notice--ok' : 'sv-notice--erro',
+								sv_seo_render_alert(
+									$deu ? 'ok' : 'error',
 									$deu
-										? esc_html__( 'Pronto: o llms.txt agora é gerado pelo plugin.', 'savitri-seo' )
-										: esc_html__( 'Não foi possível renomear o arquivo. Confira a permissão de escrita na raiz do site.', 'savitri-seo' )
+										? __( 'Pronto: o llms.txt agora é gerado pelo plugin.', 'savitri-seo' )
+										: __( 'Não foi possível renomear o arquivo. Confira a permissão de escrita na raiz do site.', 'savitri-seo' )
 								);
 							}
 							?>
