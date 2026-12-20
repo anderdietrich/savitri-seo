@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.11.1
+Stable tag: 0.11.7
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
@@ -31,6 +31,9 @@ Recursos:
 3. Acesse Savitri > SEO no painel.
 
 == Changelog ==
+
+= 0.11.7 =
+* Ícone do menu Savitri: a logo entra como máscara pintada com a cor do item, em 20px, do tamanho dos outros ícones do painel. Antes, quando quem registrava o menu era outro plugin, a logo aparecia grande e escura.
 
 = 0.11.6 =
 * Todos os avisos do painel passaram a usar o mesmo componente (.sv-alert), com a bolinha, o fundo e o X para fechar. Antes a aba de redirecionamentos, a de 404 e a de llms.txt imprimiam o .sv-notice em estilo próprio.
