@@ -4,7 +4,7 @@ Tags: seo, schema, sitemap, redirects, meta description
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.11.7
+Stable tag: 0.11.8
 License: GPLv2 or later
 
 SEO para as páginas e posts do site Savitri: títulos, descrições, dados estruturados, sitemap, redirecionamentos, monitor de 404 e análise de conteúdo em português.
@@ -31,6 +31,9 @@ Recursos:
 3. Acesse Savitri > SEO no painel.
 
 == Changelog ==
+
+= 0.11.8 =
+* Atualização pelo GitHub: o plugin passa a conferir o nome da pasta dentro do .zip antes de instalar e a substituir a pasta do plugin instalado, em vez de criar uma nova. Era o que fazia a versão nova aparecer ao lado da antiga, obrigando a desativar e excluir à mão quando o zip vinha com outro nome de pasta.
 
 = 0.11.7 =
 * Ícone do menu Savitri: a logo entra como máscara pintada com a cor do item, em 20px, do tamanho dos outros ícones do painel. Antes, quando quem registrava o menu era outro plugin, a logo aparecia grande e escura.

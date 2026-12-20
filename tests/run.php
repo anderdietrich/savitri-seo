@@ -1,4 +1,5 @@
 <?php
+
 if ( ! class_exists( 'WP_Error' ) ) {
 	class WP_Error {
 		private $c; private $m;
@@ -10,6 +11,33 @@ if ( ! class_exists( 'WP_Error' ) ) {
 
 
 /* --- stubs exigidos pelo updater/avisos (nenhuma chamada de rede nos testes) --- */
+/**
+ * --- atualização: a pasta do zip ---
+ * Stubs mínimos para exercitar os filtros de instalação sem WordPress.
+ */
+if ( ! class_exists( 'WP_Error' ) ) {
+	class WP_Error {
+		public $code;
+		public $message;
+		public function __construct( $code = '', $message = '' ) { $this->code = $code; $this->message = $message; }
+		public function get_error_code() { return $this->code; }
+		public function get_error_message() { return $this->message; }
+	}
+}
+if ( ! function_exists( 'trailingslashit' ) ) {
+	function trailingslashit( $s ) { return rtrim( (string) $s, '/\\' ) . '/'; }
+}
+if ( ! class_exists( 'SV_Fake_FS' ) ) {
+	class SV_Fake_FS {
+		public $log = array();
+		public $existe = array();
+		public function exists( $p ) { return isset( $this->existe[ $p ] ) || file_exists( $p ); }
+		public function mkdir( $p ) { $this->log[] = array( 'mkdir', $p ); return true; }
+		public function delete( $p, $r = false ) { $this->log[] = array( 'delete', $p ); return true; }
+		public function move( $de, $para ) { $this->log[] = array( 'move', $de, $para ); return true; }
+	}
+}
+
 function wp_remote_get( $url, $args = array() ) {
 	return array( 'code' => 404, 'body' => '{}' );
 }
@@ -2959,6 +2987,34 @@ delete_transient( SV_Seo_Gsc_Painel::INSPECAO );
 
 // ---------------------------------------------------------------- resultado
 
+echo "\n== Atualização: pasta do zip ==\n";
+
+// O caso real: o zip publicado veio como "a.zip", com a pasta "savitri-savitri-seo/"
+// (ou outra). Sem o filtro, o WordPress instalaria em plugins/<aquela pasta> e
+// deixaria a antiga no lugar — foi o que obrigou a desativar e excluir à mão.
+$GLOBALS['wp_filesystem'] = new SV_Fake_FS();
+
+$r = sv_seo_source_selection( '/tmp/upgrade/outra-pasta', '/tmp/upgrade/', null, array( 'plugin' => 'savitri-seo/savitri-seo.php' ) );
+igual( '/tmp/upgrade/savitri-seo', $r, 'pasta com nome diferente é renomeada para a do plugin' );
+ok( in_array( array( 'move', '/tmp/upgrade/outra-pasta/', '/tmp/upgrade/savitri-seo' ), $GLOBALS['wp_filesystem']->log, true ), 'a pasta é movida para o nome certo' );
+
+// Já com o nome certo, nada é tocado.
+$GLOBALS['wp_filesystem']->log = array();
+$r = sv_seo_source_selection( '/tmp/outro/savitri-seo', '/tmp/outro/', null, array( 'plugin' => 'savitri-seo/savitri-seo.php' ) );
+igual( '/tmp/outro/savitri-seo', $r, 'pasta com o nome certo passa intacta' );
+igual( 0, count( $GLOBALS['wp_filesystem']->log ), 'e nenhum arquivo é mexido' );
+
+// Instalação de tema ou de pacote sem plugin: não interfere.
+igual( '/x/y', sv_seo_source_selection( '/x/y', '/x/', null, array() ), 'sem plugin no contexto, devolve o que veio' );
+igual( '/x/y', sv_seo_source_selection( '/x/y', '/x/', null, array( 'plugin' => 'savitri-seo.php' ) ), 'arquivo solto na raiz: não mexe' );
+
+// Depois da instalação, o destino é a pasta do plugin.
+$up = new stdClass();
+$up->result = array( 'destination' => '/wp-content/plugins/pasta-errada' );
+sv_seo_post_install( true, array( 'plugin' => 'savitri-seo/savitri-seo.php', 'destination' => '/wp-content/plugins/pasta-errada' ), $up );
+igual( '/wp-content/plugins/savitri-seo', $up->result['destination'], 'depois de instalar, o destino é a pasta do plugin' );
+echo "\n----------------------------------------\n";
+printf( "PASS: %d   FAIL: %d\n", $GLOBALS["__pass"], $GLOBALS["__fail"] );
 
 echo "\n" . str_repeat( '-', 48 ) . "\n";
 echo "PASS: {$GLOBALS['__pass']}   FAIL: {$GLOBALS['__fail']}\n";
